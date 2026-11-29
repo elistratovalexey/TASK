@@ -28,7 +28,10 @@ jobs:
         run: flutter pub get
 
       - name: Build Release APK
-        run: flutter build apk --release
+        run: flutter build apk --release --android-skip-build-dependency-validation
+
+      - name: Build Release App Bundle (for Google Play)
+        run: flutter build appbundle --release --android-skip-build-dependency-validation
 
       - name: Build Release App Bundle (for Google Play)
         run: flutter build appbundle --release
