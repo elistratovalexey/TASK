@@ -92,15 +92,26 @@ class Repository {
     await tmp.writeAsString(encoded, flush: true);
     if (await current.exists()) {
       if (await previous.exists()) await previous.delete();
-      await current.rename(previous.path);
+      await _move(current, previous.path);
     }
     try {
-      await tmp.rename(current.path);
+      await _move(tmp, current.path);
     } catch (_) {
       if (!await current.exists() && await previous.exists()) {
         await previous.copy(current.path);
       }
       rethrow;
+    }
+  }
+
+  /// rename не работает между томами и через виртуализацию ФС MSIX
+  /// (OS Error 17 / ERROR_NOT_SAME_DEVICE). Запасной путь: копия + удаление.
+  Future<void> _move(File from, String to) async {
+    try {
+      await from.rename(to);
+    } on FileSystemException {
+      await from.copy(to);
+      await from.delete();
     }
   }
 
