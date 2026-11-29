@@ -31,15 +31,18 @@ jobs:
           path: build/windows/x64/runner/Release/
           retention-days: 30
 
-      - name: Create MSIX (unsigned)
-        timeout-minutes: 10
-        run: dart run msix:create --sign-msix false --msix-version 1.3.3.${{ github.run_number }}
+      - name: Set MSIX version per build
+        shell: pwsh
+        run: |
+          $v = "1.3.3.$env:GITHUB_RUN_NUMBER"
+          $c = Get-Content pubspec.yaml -Raw
+          $c = $c -replace '(?m)^(\s*msix_version:\s*).*$', "`${1}$v"
+          Set-Content pubspec.yaml -Value $c -Encoding UTF8 -NoNewline
+          Select-String -Path pubspec.yaml -Pattern 'msix_version'
 
-      # Только упаковка, без внутренней подписи msix (она и ломалась)
       - name: Create MSIX (unsigned)
         timeout-minutes: 10
         run: dart run msix:create --sign-msix false
-
       # Явная подпись через SignTool + проверка
       - name: Sign MSIX
         shell: pwsh
