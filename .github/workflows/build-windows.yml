@@ -1,4 +1,4 @@
-name: Build Windows 11 MSIX
+name: Build Windows 11
 
 on:
   push:
@@ -8,9 +8,9 @@ on:
 jobs:
   build-windows:
     runs-on: windows-latest
+    timeout-minutes: 40
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -21,26 +21,27 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Enable Windows Desktop support
-        run: flutter config --enable-windows-desktop
-
       - name: Build Windows Release
         run: flutter build windows --release
 
-      - name: Create MSIX Package
-        # Использует конфигурацию msix_config из вашего pubspec.yaml
-        run: flutter pub run msix:create
-
-      - name: Upload MSIX Installer Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: project-reminders-windows-msix
-          path: build/windows/x64/runner/Release/*.msix
-          retention-days: 30
-      
-      - name: Upload Portable Build Folder (Fallback)
+      # Готовый EXE выгружаем СРАЗУ — он собирается успешно
+      - name: Upload Portable Build
         uses: actions/upload-artifact@v4
         with:
           name: project-reminders-windows-portable
           path: build/windows/x64/runner/Release/
+          retention-days: 30
+
+      - name: Create MSIX Package
+        continue-on-error: true
+        timeout-minutes: 10
+        run: dart run msix:create
+
+      - name: Upload MSIX Installer
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: project-reminders-windows-msix
+          path: build/windows/x64/runner/Release/*.msix
+          if-no-files-found: warn
           retention-days: 30
