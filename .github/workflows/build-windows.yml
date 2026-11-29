@@ -15,9 +15,8 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.47.7'
           channel: 'stable'
-          cache: true 
+          cache: true
 
       - name: Install dependencies
         run: flutter pub get
@@ -25,7 +24,6 @@ jobs:
       - name: Build Windows Release
         run: flutter build windows --release
 
-      # Готовый EXE выгружаем СРАЗУ — он собирается успешно
       - name: Upload Portable Build
         uses: actions/upload-artifact@v4
         with:
@@ -33,16 +31,51 @@ jobs:
           path: build/windows/x64/runner/Release/
           retention-days: 30
 
-      - name: Create MSIX Package
-        continue-on-error: true
+      # Только упаковка, без внутренней подписи msix (она и ломалась)
+      - name: Create MSIX (unsigned)
         timeout-minutes: 10
-        run: dart run msix:create
+        run: dart run msix:create --sign-msix false
 
-      - name: Upload MSIX Installer
+      # Явная подпись через SignTool + проверка
+      - name: Sign MSIX
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $release = "build/windows/x64/runner/Release"
+
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert `
+            -Subject "CN=ProjectReminders" `
+            -CertStoreLocation Cert:\CurrentUser\My `
+            -FriendlyName "ProjectReminders CI" `
+            -NotAfter (Get-Date).AddYears(5)
+
+          $pass = ConvertTo-SecureString -String "ci-sign-password" -Force -AsPlainText
+          $pfx = "$env:RUNNER_TEMP\signing.pfx"
+          Export-PfxCertificate -Cert $cert -FilePath $pfx -Password $pass | Out-Null
+          # Публичный сертификат кладём рядом — пользователь добавит его в доверенные
+          Export-Certificate -Cert $cert -FilePath "$release\project_reminders.cer" | Out-Null
+
+          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" |
+            Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+          if (-not $signtool) { throw "signtool.exe не найден в Windows SDK" }
+
+          $msix = Get-ChildItem "$release\*.msix" | Select-Object -First 1 -ExpandProperty FullName
+          & $signtool sign /fd SHA256 /f $pfx /p "ci-sign-password" $msix
+          if ($LASTEXITCODE -ne 0) { throw "Подпись не удалась ($LASTEXITCODE)" }
+
+          # Проверяем подпись на самой CI-машине
+          Import-Certificate -FilePath "$release\project_reminders.cer" -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+          & $signtool verify /pa $msix
+          if ($LASTEXITCODE -ne 0) { throw "Проверка подписи не прошла ($LASTEXITCODE)" }
+          Write-Host "MSIX подписан и проверен:" $msix
+
+      - name: Upload MSIX + certificate
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: project-reminders-windows-msix
-          path: build/windows/x64/runner/Release/*.msix
-          if-no-files-found: warn
+          path: |
+            build/windows/x64/runner/Release/*.msix
+            build/windows/x64/runner/Release/*.cer
+          if-no-files-found: error
           retention-days: 30
