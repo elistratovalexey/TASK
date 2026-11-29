@@ -46,35 +46,30 @@ jobs:
       # Явная подпись через SignTool + проверка
       - name: Sign MSIX
         shell: pwsh
+        env:
+          CERT_BASE64: ${{ secrets.MSIX_CERT_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.MSIX_CERT_PASSWORD }}
         run: |
           $ErrorActionPreference = "Stop"
           $release = "build/windows/x64/runner/Release"
-
-          $cert = New-SelfSignedCertificate -Type CodeSigningCert `
-            -Subject "CN=ProjectReminders" `
-            -CertStoreLocation Cert:\CurrentUser\My `
-            -FriendlyName "ProjectReminders CI" `
-            -NotAfter (Get-Date).AddYears(5)
-
-          $pass = ConvertTo-SecureString -String "ci-sign-password" -Force -AsPlainText
           $pfx = "$env:RUNNER_TEMP\signing.pfx"
-          Export-PfxCertificate -Cert $cert -FilePath $pfx -Password $pass | Out-Null
-          # Публичный сертификат кладём рядом — пользователь добавит его в доверенные
-          Export-Certificate -Cert $cert -FilePath "$release\project_reminders.cer" | Out-Null
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:CERT_BASE64))
+
+          $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($pfx, $env:CERT_PASSWORD)
+          [IO.File]::WriteAllBytes("$release\project_reminders.cer", $cert.Export('Cert'))
 
           $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" |
             Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
-          if (-not $signtool) { throw "signtool.exe не найден в Windows SDK" }
+          if (-not $signtool) { throw "signtool.exe не найден" }
 
           $msix = Get-ChildItem "$release\*.msix" | Select-Object -First 1 -ExpandProperty FullName
-          & $signtool sign /fd SHA256 /f $pfx /p "ci-sign-password" $msix
+          & $signtool sign /fd SHA256 /f $pfx /p $env:CERT_PASSWORD $msix
           if ($LASTEXITCODE -ne 0) { throw "Подпись не удалась ($LASTEXITCODE)" }
 
-          # Проверяем подпись на самой CI-машине
           Import-Certificate -FilePath "$release\project_reminders.cer" -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
           & $signtool verify /pa $msix
           if ($LASTEXITCODE -ne 0) { throw "Проверка подписи не прошла ($LASTEXITCODE)" }
-          Write-Host "MSIX подписан и проверен:" $msix
+          Write-Host "MSIX подписан постоянным сертификатом:" $msix
 
       - name: Upload MSIX + certificate
         if: ${{ !cancelled() }}
