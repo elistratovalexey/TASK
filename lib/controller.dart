@@ -582,6 +582,7 @@ class AppController extends ChangeNotifier {
     if (!RegExp(r'^\d+\.\d+\.\d+$').hasMatch(version)) {
       throw StateError('Версия должна быть вида 1.0.1');
     }
+    final v3 = version.split('.').take(3).join('.');
     if (msix == null && apk == null) {
       throw StateError('Выберите файл .msix или .apk');
     }
