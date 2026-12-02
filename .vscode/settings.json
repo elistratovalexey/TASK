@@ -1,3 +1,5 @@
 {
-    "cmake.sourceDirectory": "D:/Projects/project_reminders/TASK/windows"
+    "cmake.sourceDirectory": "D:/Projects/project_reminders/TASK/windows",
+    "java.compile.nullAnalysis.mode": "automatic",
+    "java.configuration.updateBuildConfiguration": "disabled"
 }

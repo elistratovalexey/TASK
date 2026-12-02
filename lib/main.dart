@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'ui_common.dart';
 
 import 'features_page.dart';
 import 'l10n.dart';
@@ -26,15 +27,47 @@ import 'shopping.dart';
 import 'row_ui.dart';
 import 'attachments_ui.dart';
 import 'storage.dart';
+import 'background_sync.dart';
+import 'controller_p1.dart';
+import 'desktop_shell.dart';
+import 'search.dart';
+import 'search_store.dart';
+import 'search_ui.dart';
+import 'shortcuts.dart';
+import 'single_instance.dart';
+import 'package:workmanager/workmanager.dart';
+import 'package:window_manager/window_manager.dart';
+import 'package:launch_at_startup/launch_at_startup.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Single-instance ДО открытия хранилища: второй запуск фокусирует первый и выходит.
+  if (Platform.isWindows) {
+    final si = await SingleInstance.acquire(47123, () {
+      windowManager.show();
+      windowManager.focus();
+    });
+    if (si == null) exit(0);
+  }
   try {
     final c = AppController(
       await Repository.open(),
       await SharedPreferences.getInstance(),
     );
     await c.load();
+    if (Platform.isWindows) {
+      await DesktopShell(c.prefs, onSync: () => c.sync(), onExit: () => exit(0)).init();
+    }
+    if (Platform.isAndroid) {
+      await Workmanager().initialize(syncCallbackDispatcher);
+      await Workmanager().registerPeriodicTask(
+        'pr_sync', kSyncTask,
+        frequency: const Duration(minutes: 15),
+        constraints: Constraints(networkType: NetworkType.connected),
+        existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
+      );
+      await AppShortcuts.init((t) => pendingShortcut = t);
+    }
     runApp(TaskApplication(controller: c));
   } catch (e) {
     runApp(
@@ -53,159 +86,12 @@ Future<void> main() async {
     );
   }
 }
+String? pendingShortcut;
 
-const colors = <String, Color>{
-  'Индиго': Colors.indigo,
-  'Зелёный': Colors.teal,
-  'Синий': Colors.blue,
-  'Оранжевый': Colors.deepOrange,
-};
-const repeatNames = {
-  'none': 'Не повторять',
-  'daily': 'Ежедневно',
-  'weekly': 'Еженедельно',
-  'monthly': 'Ежемесячно',
-};
 
 /// How many times the due date of a task was changed after it was set.
-int dueMoves(Json task) => ((task['dueHistory'] as List?) ?? const [])
-    .where((h) => h['from'] != null)
-    .length;
 
-String dueChangeLabel(Json h) {
-  if (h['from'] == null) return 'Срок назначен: ${dateLabel(h['to'])}';
-  if (h['to'] == null) return 'Срок снят (был ${dateLabel(h['from'])})';
-  final from = DateTime.parse(h['from']);
-  final to = DateTime.parse(h['to']);
-  final days = to.difference(from).inHours / 24;
-  final shift = days.abs() < 1
-      ? ''
-      : ' (${days > 0 ? '+' : '−'}${days.abs().round()} дн.)';
-  return '${dateLabel(h['from'])} → ${dateLabel(h['to'])}$shift';
-}
 
-/// Work time line for a task card.
-String? workLabel(Json t, {DateTime? now}) {
-  final spent = spentTime(t);
-  if (spent != null) return 'Выполнено за ${durationLabel(spent)}';
-  if (t['startedAt'] != null) {
-    final s = DateTime.parse(t['startedAt']);
-    final n = now ?? DateTime.now();
-    return s.isAfter(n)
-        ? 'Начало: ${dateLabel(t['startedAt'])}'
-        : 'В работе ${durationLabel(n.difference(s))} (с ${dateLabel(t['startedAt'])})';
-  }
-  if (t['finishedAt'] != null) {
-    return 'Выполнено: ${dateLabel(t['finishedAt'])}';
-  }
-  return null;
-}
-
-class WorkTimeEditor extends StatelessWidget {
-  final String? startedAt;
-  final String? finishedAt;
-  final Future<String?> Function(String?) pick;
-  final void Function(String? startedAt, String? finishedAt) onChanged;
-
-  /// "Рассчитать": due time minus the estimate (null — no due time).
-  final String? Function()? calcStart;
-  const WorkTimeEditor({
-    super.key,
-    required this.startedAt,
-    required this.finishedAt,
-    required this.pick,
-    required this.onChanged,
-    this.calcStart,
-  });
-
-  static String nowIso() => DateTime.now().toUtc().toIso8601String();
-
-  @override
-  Widget build(BuildContext context) {
-    final spent = spentTime({'startedAt': startedAt, 'finishedAt': finishedAt});
-    final wrong = spent != null && spent.isNegative;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Начало выполнения: ${dateLabel(startedAt)}'),
-        Wrap(
-          children: [
-            TextButton(
-              onPressed: () => onChanged(nowIso(), finishedAt),
-              child: const Text('Сейчас'),
-            ),
-            TextButton(
-              onPressed: () async =>
-                  onChanged(await pick(startedAt), finishedAt),
-              child: const Text('Указать'),
-            ),
-            if (calcStart != null)
-              Tooltip(
-                message: 'Срок минус предполагаемое время',
-                child: TextButton(
-                  key: const ValueKey('calc-start'),
-                  onPressed: calcStart!() == null
-                      ? null
-                      : () => onChanged(calcStart!(), finishedAt),
-                  child: const Text('Рассчитать'),
-                ),
-              ),
-            if (startedAt != null)
-              TextButton(
-                onPressed: () => onChanged(null, finishedAt),
-                child: const Text('Убрать'),
-              ),
-          ],
-        ),
-        Text('Окончание выполнения: ${dateLabel(finishedAt)}'),
-        Wrap(
-          children: [
-            TextButton(
-              onPressed: () => onChanged(startedAt, nowIso()),
-              child: const Text('Сейчас'),
-            ),
-            TextButton(
-              onPressed: () async =>
-                  onChanged(startedAt, await pick(finishedAt)),
-              child: const Text('Указать'),
-            ),
-            if (finishedAt != null)
-              TextButton(
-                onPressed: () => onChanged(startedAt, null),
-                child: const Text('Убрать'),
-              ),
-          ],
-        ),
-        if (spent != null)
-          Text(
-            wrong
-                ? 'Окончание раньше начала — исправьте время'
-                : 'Затрачено: ${durationLabel(spent)}',
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              color: wrong ? Theme.of(context).colorScheme.error : null,
-            ),
-          )
-        else if (startedAt != null &&
-            !DateTime.parse(startedAt!).isAfter(DateTime.now()))
-          Text(
-            'В работе: ${durationLabel(DateTime.now().difference(DateTime.parse(startedAt!)))}',
-          ),
-        const Text(
-          'При отметке «выполнено» время окончания ставится автоматически.',
-          style: TextStyle(fontSize: 12),
-        ),
-      ],
-    );
-  }
-}
-
-String dateLabel(String? value) {
-  if (value == null) return 'Не задано';
-  final d = DateTime.parse(value).toLocal();
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${two(d.day)}.${two(d.month)}.${d.year} ${two(d.hour)}:${two(d.minute)}';
-}
 
 class TaskApplication extends StatelessWidget {
   final AppController controller;
@@ -235,30 +121,6 @@ class TaskApplication extends StatelessWidget {
   );
 }
 
-Future<bool> confirm(
-  BuildContext context,
-  String title,
-  String text, {
-  String action = 'Продолжить',
-}) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: Text(text),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Отмена'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(action),
-          ),
-        ],
-      ),
-    ) ??
-    false;
 
 class TaskApp extends StatefulWidget {
   final AppController controller;
@@ -273,6 +135,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
   String filter = 'Активные';
   String query = '';
   String personId = '';
+  Set<String>? searchIds;
   int tab = 0;
   final knowledge = GlobalKey<KnowledgeViewState>();
   final shopping = GlobalKey<ShoppingViewState>();
@@ -280,6 +143,20 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final s = pendingShortcut;
+    pendingShortcut = null;
+    if (s != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (s == AppShortcuts.newTask) {
+          edit();
+        } else if (s == AppShortcuts.shopping) {
+          setState(() => tab = 2);
+        } else if (s == AppShortcuts.calendar) {
+          planning();
+        }
+      });
+    }
   }
 
   @override
@@ -295,6 +172,8 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
       if (!c.busy) {
         c.run(() async {
           await c.schedule();
+          await c.applyPendingNotificationActions();
+          await c.autoApplySuggestions();
         });
       }
       if (c.autoSync) c.sync(silent: true);
@@ -303,7 +182,6 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
       c.sync(silent: true); // Send fresh edits before Android stops the app.
     }
   }
-
   Future<void> project([Json? old, String? parent]) async {
     final result = await showDialog<Json>(
       context: context,
@@ -416,11 +294,8 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
               !((t['people'] as List?) ?? const []).contains(personId)) {
             return false;
           }
-          if (!'${t['title']} ${t['notes']} ${involvedNames(c.data, t).join(' ')}'
-              .toLowerCase()
-              .contains(query.toLowerCase())) {
-            return false;
-          }
+          final ids = searchIds;
+          if (ids != null && !ids.contains(t['id'])) return false;
           final due = t['due'] == null
               ? null
               : DateTime.parse(t['due']).toLocal();
@@ -715,12 +590,10 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
                       ),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: TextField(
-                        decoration: const InputDecoration(
-                          hintText: 'Поиск по задачам и заметкам',
-                          prefixIcon: Icon(Icons.search),
-                        ),
-                        onChanged: (v) => setState(() => query = v),
+                      child: SearchPanel(
+                        index: SearchIndex.build(c.data.visible('task') + c.data.visible('note')),
+                        store: SavedSearchStore(c.prefs),
+                        onResults: (r) => setState(() => searchIds = r.map((e) => e['id'] as String).toSet()),
                       ),
                     ),
                     SingleChildScrollView(
@@ -1003,23 +876,6 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
   );
 }
 
-List<DropdownMenuItem<String>> projectItems(
-  ProjectTree tree, {
-  Set<String> exclude = const {},
-}) => [
-  for (final e in tree.flatten())
-    if (!exclude.contains(e.project['id']))
-      DropdownMenuItem<String>(
-        value: e.project['id'],
-        child: Padding(
-          padding: EdgeInsets.only(left: 16.0 * e.depth),
-          child: Text(
-            '${e.depth > 0 ? '└ ' : ''}${e.project['name']}',
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-      ),
-];
 
 class ProjectEditor extends StatefulWidget {
   final List<Json> projects;
@@ -1551,6 +1407,9 @@ class _SettingsPageState extends State<SettingsPage> {
   late bool msix = c.prefs.getBool('windows_msix_confirmed') ?? false;
   late bool autoSync = c.autoSync;
   late int interval = c.syncInterval;
+  late bool autostart = c.prefs.getBool('autostart') ?? false;
+  late bool tray = c.prefs.getBool('minimize_to_tray') ?? true;
+  late bool autoApply = c.prefs.getBool('auto_apply_suggestions') ?? false;
   final email = TextEditingController();
   final password = TextEditingController();
   final secret = TextEditingController();
@@ -1642,6 +1501,12 @@ class _SettingsPageState extends State<SettingsPage> {
         if (!await c.prefs.setString(e.key, e.value)) {
           throw StateError('Не сохранены настройки');
         }
+      }
+      await c.prefs.setBool('autostart', autostart);
+      await c.prefs.setBool('minimize_to_tray', tray);
+      await c.prefs.setBool('auto_apply_suggestions', autoApply);
+      if (Platform.isWindows) {
+        if (autostart) { await launchAtStartup.enable(); } else { await launchAtStartup.disable(); }
       }
       if (!await c.prefs.setBool('windows_msix_confirmed', msix) ||
           !await c.prefs.setBool('auto_sync', autoSync) ||
@@ -2023,6 +1888,28 @@ class _SettingsPageState extends State<SettingsPage> {
               FilledButton(
                 onPressed: c.busy || !credentialsReady ? null : save,
                 child: const Text('Сохранить настройки'),
+              ),
+              _heading('Система и планирование'),
+              if (Platform.isWindows) ...[
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Запускать вместе с Windows'),
+                  value: autostart,
+                  onChanged: c.busy ? null : (v) => setState(() => autostart = v),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Сворачивать в трей при закрытии'),
+                  value: tray,
+                  onChanged: c.busy ? null : (v) => setState(() => tray = v),
+                ),
+              ],
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Авто-перенос сроков по плану'),
+                subtitle: const Text('Применять предложения планировщика автоматически'),
+                value: autoApply,
+                onChanged: c.busy ? null : (v) => setState(() => autoApply = v),
               ),
               _heading('Резервные копии'),
               const Text(

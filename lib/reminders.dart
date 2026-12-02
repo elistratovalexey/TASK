@@ -8,6 +8,7 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'domain.dart';
+import 'notification_actions.dart';
 
 class Reminders {
   final plugin = FlutterLocalNotificationsPlugin();
@@ -27,6 +28,8 @@ class Reminders {
           guid: '76ba624c-ae22-42bd-a926-b89c0b26323e',
         ),
       ),
+      onDidReceiveNotificationResponse: notificationForegroundHandler,
+      onDidReceiveBackgroundNotificationResponse: notificationBackgroundHandler,
     );
     initialized = true;
   }
@@ -48,17 +51,11 @@ class Reminders {
         'Точное время: ${exact == true ? "разрешено" : "не разрешено, возможна задержка"}.';
   }
 
-  NotificationDetails get details => const NotificationDetails(
-    android: AndroidNotificationDetails(
-      'project_tasks_v2',
-      'Задачи проектов',
-      channelDescription: 'Напоминания о ваших задачах',
-      importance: Importance.high,
-      priority: Priority.high,
-      category: AndroidNotificationCategory.reminder,
-    ),
-    windows: WindowsNotificationDetails(),
-  );
+  NotificationDetails get details => NotificationDetails(
+        android: taskDetailsWithActions(),
+        windows: const WindowsNotificationDetails(),
+      );
+
   Future<AndroidScheduleMode> mode() async {
     if (!Platform.isAndroid) return AndroidScheduleMode.exactAllowWhileIdle;
     final android = plugin
@@ -115,8 +112,8 @@ class Reminders {
           data.conflicted('task', t['id'])) {
         continue;
       }
-      final date = DateTime.parse(t['reminder']);
-      if (!date.isAfter(now)) continue;
+      final date = DateTime.tryParse(t['reminder'].toString());
+      if (date == null || !date.isAfter(now)) continue;
       final digest = sha256.convert(utf8.encode(t['id'])).bytes;
       var id =
           ((digest[0] << 24) |

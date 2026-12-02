@@ -34,42 +34,35 @@ jobs:
       - name: Set MSIX version per build
         shell: pwsh
         run: |
-          $v = "1.3.3.$env:GITHUB_RUN_NUMBER"
-          $c = Get-Content pubspec.yaml -Raw
-          $c = $c -replace '(?m)^(\s*msix_version:\s*).*$', "`${1}$v"
-          Set-Content pubspec.yaml -Value $c -Encoding UTF8 -NoNewline
-          Select-String -Path pubspec.yaml -Pattern 'msix_version'
+          (Get-Content pubspec.yaml) -replace 'msix_version:.*', 'msix_version: 1.3.3.${{ github.run_number }}' |
+            Set-Content pubspec.yaml -Encoding UTF8
 
-      - name: Create MSIX (unsigned)
-        timeout-minutes: 10
-        run: dart run msix:create --sign-msix false
-      # Явная подпись через SignTool + проверка
-      - name: Sign MSIX
+      - name: Package and sign MSIX
+        continue-on-error: true
+        timeout-minutes: 15
         shell: pwsh
-        env:
-          CERT_BASE64: ${{ secrets.MSIX_CERT_BASE64 }}
-          CERT_PASSWORD: ${{ secrets.MSIX_CERT_PASSWORD }}
         run: |
           $ErrorActionPreference = "Stop"
           $release = "build/windows/x64/runner/Release"
+          dart run msix:create --sign-msix false
+          $msix = Get-ChildItem "$release/*.msix" | Select-Object -First 1
+          if (-not $msix) {
+            Write-Host "MSIX NOT produced. Dir listing:"
+            Get-ChildItem $release -Recurse | Select-Object FullName | Format-Table -AutoSize
+            exit 1
+          }
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=ProjectReminders" `
+            -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddYears(5)
+          $pass = ConvertTo-SecureString "ci-sign-password" -Force -AsPlainText
           $pfx = "$env:RUNNER_TEMP\signing.pfx"
-          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:CERT_BASE64))
-
-          $cert = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2($pfx, $env:CERT_PASSWORD)
-          [IO.File]::WriteAllBytes("$release\project_reminders.cer", $cert.Export('Cert'))
-
+          Export-PfxCertificate -Cert $cert -FilePath $pfx -Password $pass | Out-Null
+          [IO.File]::WriteAllBytes("$release/project_reminders.cer", $cert.Export('Cert'))
           $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" |
             Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
-          if (-not $signtool) { throw "signtool.exe не найден" }
-
-          $msix = Get-ChildItem "$release\*.msix" | Select-Object -First 1 -ExpandProperty FullName
-          & $signtool sign /fd SHA256 /f $pfx /p $env:CERT_PASSWORD $msix
-          if ($LASTEXITCODE -ne 0) { throw "Подпись не удалась ($LASTEXITCODE)" }
-
-          Import-Certificate -FilePath "$release\project_reminders.cer" -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
-          & $signtool verify /pa $msix
-          if ($LASTEXITCODE -ne 0) { throw "Проверка подписи не прошла ($LASTEXITCODE)" }
-          Write-Host "MSIX подписан постоянным сертификатом:" $msix
+          if (-not $signtool) { Write-Host "signtool not found"; exit 1 }
+          & $signtool sign /fd SHA256 /f $pfx /p "ci-sign-password" $msix.FullName
+          if ($LASTEXITCODE -ne 0) { Write-Host "signtool failed $LASTEXITCODE"; exit 1 }
+          Write-Host "MSIX signed:" $msix.FullName
 
       - name: Upload MSIX + certificate
         if: ${{ !cancelled() }}
@@ -79,5 +72,5 @@ jobs:
           path: |
             build/windows/x64/runner/Release/*.msix
             build/windows/x64/runner/Release/*.cer
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 30

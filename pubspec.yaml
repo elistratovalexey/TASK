@@ -28,12 +28,30 @@ dependencies:
   open_filex: '>=4.7.0 <6.0.0'
   enough_mail: ^2.1.7
   archive: ^4.0.0
+  workmanager: ^0.10.10
+  tray_manager: ^0.2.3
+  window_manager: ^0.3.9
+  hotkey_manager: ^0.2.3
+  launch_at_startup: ^0.3.1
+  quick_actions: ^1.0.7
+  share_plus: ^7.2.1
+  qr_flutter: ^4.1.0
+  mobile_scanner: ^5.1.1
+  pdf: ^3.11.1
+  printing: ^5.13.1
+  # image 4.11.0 требует decodeLazy, отсутствующий в archive 4.0.9;
+  # 4.10.1 совместим с archive 4.x (см. конфликт pdf->image->archive).
+  image: 4.10.1
 flutter:
   uses-material-design: true
+  assets:
+    - windows/runner/resources/app_icon.ico
 dev_dependencies:
   msix: ^3.16.9
   flutter_lints: ^6.0.0
   flutter_test:
+    sdk: flutter
+  integration_test:
     sdk: flutter
 msix_config:
   display_name: Мои проекты
