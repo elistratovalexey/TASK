@@ -37,6 +37,14 @@ import 'package:launch_at_startup/launch_at_startup.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Single-instance ДО открытия хранилища: второй запуск фокусирует первый и выходит.
+  if (Platform.isWindows) {
+    final si = await SingleInstance.acquire(47123, () {
+      windowManager.show();
+      windowManager.focus();
+    });
+    if (si == null) exit(0);
+  }
   try {
     final c = AppController(
       await Repository.open(),
@@ -44,11 +52,6 @@ Future<void> main() async {
     );
     await c.load();
     if (Platform.isWindows) {
-      final si = await SingleInstance.acquire(47123, () {
-        windowManager.show();
-        windowManager.focus();
-      });
-      if (si == null) exit(0);
       await DesktopShell(c.prefs, onSync: () => c.sync(), onExit: () => exit(0)).init();
     }
     if (Platform.isAndroid) {
@@ -79,7 +82,6 @@ Future<void> main() async {
     );
   }
 }
-
 String? pendingShortcut;
 
 
