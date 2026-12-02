@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'features_page.dart';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:file_picker/file_picker.dart';
@@ -442,7 +443,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
           ),
           IconButton(
             tooltip: 'Новое в 1.4',
-            onPressed: !c.ready ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => const Placeholder())),
+            onPressed: !c.ready ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => const FeaturesPage(controller: c))),
             icon: const Icon(Icons.auto_awesome),
           ),
           PopupMenuButton<String>(
