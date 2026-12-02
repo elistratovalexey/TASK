@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'notification_actions.dart';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -9,6 +8,7 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'domain.dart';
+import 'notification_actions.dart';
 
 class Reminders {
   final plugin = FlutterLocalNotificationsPlugin();
@@ -54,7 +54,8 @@ class Reminders {
   NotificationDetails get details => NotificationDetails(
         android: taskDetailsWithActions(),
         windows: const WindowsNotificationDetails(),
-      ); 
+      );
+
   Future<AndroidScheduleMode> mode() async {
     if (!Platform.isAndroid) return AndroidScheduleMode.exactAllowWhileIdle;
     final android = plugin
@@ -111,8 +112,8 @@ class Reminders {
           data.conflicted('task', t['id'])) {
         continue;
       }
-      final date = DateTime.parse(t['reminder']);
-      if (!date.isAfter(now)) continue;
+      final date = DateTime.tryParse(t['reminder'].toString());
+      if (date == null || !date.isAfter(now)) continue;
       final digest = sha256.convert(utf8.encode(t['id'])).bytes;
       var id =
           ((digest[0] << 24) |
