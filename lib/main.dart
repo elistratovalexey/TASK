@@ -27,6 +27,7 @@ import 'controller_p1.dart';
 import 'desktop_shell.dart';
 import 'search.dart';
 import 'search_store.dart';
+import 'search_ui.dart';
 import 'shortcuts.dart';
 import 'single_instance.dart';
 import 'package:workmanager/workmanager.dart';
@@ -316,10 +317,13 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
     if (s != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        if (s == AppShortcuts.newTask) edit();
-        else if (s == AppShortcuts.shopping) setState(() => tab = 2);
-        else if (s == AppShortcuts.calendar) planning();
-      });
+        if (s == AppShortcuts.newTask) {
+          edit();
+        } else if (s == AppShortcuts.shopping) {
+          setState(() => tab = 2);
+        } else if (s == AppShortcuts.calendar) {
+          planning();
+        });
     }
   }
 
@@ -459,7 +463,8 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
               !((t['people'] as List?) ?? const []).contains(personId)) {
             return false;
           }
-          if (searchIds != null && !searchIds.contains(t['id'])) return false;
+          final ids = searchIds;
+          if (ids != null && !ids.contains(t['id'])) return false;
           final due = t['due'] == null
               ? null
               : DateTime.parse(t['due']).toLocal();

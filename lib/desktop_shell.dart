@@ -72,8 +72,8 @@ class DesktopShell with TrayListener, WindowListener {
   @override
   void onTrayIconRightMouseDown() { trayManager.popUpContextMenu(); }
   @override
-  void onTrayMenuItemClick(MenuItem item) {
-    switch (item.key) {
+void onTrayMenuItemClick(MenuItem menuItem) {
+    switch (menuItem.key) {
       case 'show': windowManager.show(); windowManager.focus(); break;
       case 'sync': onSync(); break;
       case 'exit': windowManager.destroy(); onExit(); break;

@@ -24,6 +24,7 @@ Future<bool> runHeadlessSync() async {
   }
   try {
     final device = prefs.getString('device_id_v2') ?? uuid.v4();
+    await prefs.setString('device_id_v2', device);
     var data = await repo.load(prefs);
     CloudStore store;
     if (provider == 'mail') {
