@@ -22,6 +22,16 @@ import 'shopping.dart';
 import 'row_ui.dart';
 import 'attachments_ui.dart';
 import 'storage.dart';
+import 'background_sync.dart';
+import 'controller_p1.dart';
+import 'desktop_shell.dart';
+import 'search.dart';
+import 'search_store.dart';
+import 'shortcuts.dart';
+import 'single_instance.dart';
+import 'package:workmanager/workmanager.dart';
+import 'package:window_manager/window_manager.dart';
+import 'package:launch_at_startup/launch_at_startup.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -31,6 +41,24 @@ Future<void> main() async {
       await SharedPreferences.getInstance(),
     );
     await c.load();
+    if (Platform.isWindows) {
+      final si = await SingleInstance.acquire(47123, () {
+        windowManager.show();
+        windowManager.focus();
+      });
+      if (si == null) exit(0);
+      await DesktopShell(c.prefs, onSync: () => c.sync(), onExit: () => exit(0)).init();
+    }
+    if (Platform.isAndroid) {
+      await Workmanager().initialize(syncCallbackDispatcher);
+      await Workmanager().registerPeriodicTask(
+        'pr_sync', kSyncTask,
+        frequency: const Duration(minutes: 15),
+        constraints: Constraints(networkType: NetworkType.connected),
+        existingWorkPolicy: ExistingWorkPolicy.keep,
+      );
+      await AppShortcuts.init((t) => pendingShortcut = t);
+    }
     runApp(TaskApplication(controller: c));
   } catch (e) {
     runApp(
@@ -49,6 +77,8 @@ Future<void> main() async {
     );
   }
 }
+
+String? pendingShortcut;
 
 const colors = <String, Color>{
   'Индиго': Colors.indigo,
@@ -273,6 +303,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
   String filter = 'Активные';
   String query = '';
   String personId = '';
+  Set<String>? searchIds;
   int tab = 0;
   final knowledge = GlobalKey<KnowledgeViewState>();
   final shopping = GlobalKey<ShoppingViewState>();
@@ -280,6 +311,16 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final s = pendingShortcut;
+    pendingShortcut = null;
+    if (s != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (s == AppShortcuts.newTask) edit();
+        else if (s == AppShortcuts.shopping) setState(() => tab = 2);
+        else if (s == AppShortcuts.calendar) planning();
+      });
+    }
   }
 
   @override
@@ -295,6 +336,8 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
       if (!c.busy) {
         c.run(() async {
           await c.schedule();
+          await c.applyPendingNotificationActions();
+          await c.autoApplySuggestions();
         });
       }
       if (c.autoSync) c.sync(silent: true);
@@ -416,11 +459,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
               !((t['people'] as List?) ?? const []).contains(personId)) {
             return false;
           }
-          if (!'${t['title']} ${t['notes']} ${involvedNames(c.data, t).join(' ')}'
-              .toLowerCase()
-              .contains(query.toLowerCase())) {
-            return false;
-          }
+          if (searchIds != null && !searchIds.contains(t['id'])) return false;
           final due = t['due'] == null
               ? null
               : DateTime.parse(t['due']).toLocal();
@@ -710,12 +749,10 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
                       ),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: TextField(
-                        decoration: const InputDecoration(
-                          hintText: 'Поиск по задачам и заметкам',
-                          prefixIcon: Icon(Icons.search),
-                        ),
-                        onChanged: (v) => setState(() => query = v),
+                      child: SearchPanel(
+                        index: SearchIndex.build(c.data.visible('task') + c.data.visible('note')),
+                        store: SavedSearchStore(c.prefs),
+                        onResults: (r) => setState(() => searchIds = r.map((e) => e['id'] as String).toSet()),
                       ),
                     ),
                     SingleChildScrollView(
@@ -1546,6 +1583,9 @@ class _SettingsPageState extends State<SettingsPage> {
   late bool msix = c.prefs.getBool('windows_msix_confirmed') ?? false;
   late bool autoSync = c.autoSync;
   late int interval = c.syncInterval;
+  late bool autostart = c.prefs.getBool('autostart') ?? false;
+  late bool tray = c.prefs.getBool('minimize_to_tray') ?? true;
+  late bool autoApply = c.prefs.getBool('auto_apply_suggestions') ?? false;
   final email = TextEditingController();
   final password = TextEditingController();
   final secret = TextEditingController();
@@ -1637,6 +1677,12 @@ class _SettingsPageState extends State<SettingsPage> {
         if (!await c.prefs.setString(e.key, e.value)) {
           throw StateError('Не сохранены настройки');
         }
+      }
+      await c.prefs.setBool('autostart', autostart);
+      await c.prefs.setBool('minimize_to_tray', tray);
+      await c.prefs.setBool('auto_apply_suggestions', autoApply);
+      if (Platform.isWindows) {
+        if (autostart) { await launchAtStartup.enable(); } else { await launchAtStartup.disable(); }
       }
       if (!await c.prefs.setBool('windows_msix_confirmed', msix) ||
           !await c.prefs.setBool('auto_sync', autoSync) ||
@@ -2018,6 +2064,28 @@ class _SettingsPageState extends State<SettingsPage> {
               FilledButton(
                 onPressed: c.busy || !credentialsReady ? null : save,
                 child: const Text('Сохранить настройки'),
+              ),
+              _heading('Система и планирование'),
+              if (Platform.isWindows) ...[
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Запускать вместе с Windows'),
+                  value: autostart,
+                  onChanged: c.busy ? null : (v) => setState(() => autostart = v),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Сворачивать в трей при закрытии'),
+                  value: tray,
+                  onChanged: c.busy ? null : (v) => setState(() => tray = v),
+                ),
+              ],
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Авто-перенос сроков по плану'),
+                subtitle: const Text('Применять предложения планировщика автоматически'),
+                value: autoApply,
+                onChanged: c.busy ? null : (v) => setState(() => autoApply = v),
               ),
               _heading('Резервные копии'),
               const Text(
