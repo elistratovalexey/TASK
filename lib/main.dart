@@ -1005,7 +1005,9 @@ class _TaskEditorState extends State<TaskEditor> {
   late int priority = widget.old?['priority'] ?? 1;
   late String? due = widget.old?['due'];
   late String? startedAt = widget.old?['startedAt'];
-  late int estimate = estimateOf(widget.old ?? const {});
+  late int estimate = widget.old == null
+      ? (widget.controller.prefs.getInt('default_estimate') ?? defaultEstimate)
+      : estimateOf(widget.old!);
   late bool timeline = widget.old?['timeline'] != false;
   late List<String> people = [
     for (final id in (widget.old?['people'] as List?) ?? const []) id as String,
@@ -1200,7 +1202,24 @@ class _TaskEditorState extends State<TaskEditor> {
               decoration: const InputDecoration(labelText: 'Заметки'),
             ),
             const SizedBox(height: 16),
-            Text('Срок: ${dateLabel(due)}'),
+            Row(
+              children: [
+                Expanded(child: Text('Срок: ${dateLabel(due)}')),
+                TextButton(
+                  key: const ValueKey('calc-all'),
+                  onPressed: due == null
+                      ? null
+                      : () {
+                          final v = calcStart();
+                          setState(() {
+                            startedAt = v;
+                            reminder = v;
+                          });
+                        },
+                  child: const Text('Рассчитать всё'),
+                ),
+              ],
+            ),
             Wrap(
               children: [
                 TextButton(
@@ -1407,6 +1426,9 @@ class _SettingsPageState extends State<SettingsPage> {
   late bool msix = c.prefs.getBool('windows_msix_confirmed') ?? false;
   late bool autoSync = c.autoSync;
   late int interval = c.syncInterval;
+  late final defaultEst = TextEditingController(
+    text: (c.prefs.getInt('default_estimate') ?? 60).toString(),
+  );
   late bool autostart = c.prefs.getBool('autostart') ?? false;
   late bool tray = c.prefs.getBool('minimize_to_tray') ?? true;
   late bool autoApply = c.prefs.getBool('auto_apply_suggestions') ?? false;
@@ -1448,7 +1470,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   void dispose() {
-    for (final t in [email, password, secret, desktop, android]) {
+    for (final t in [email, password, secret, desktop, android, defaultEst]) {
       t.dispose();
     }
     super.dispose();
@@ -1513,6 +1535,10 @@ class _SettingsPageState extends State<SettingsPage> {
           !await c.prefs.setInt('sync_interval', interval)) {
         throw StateError('Ошибка сохранения настроек');
       }
+      await c.prefs.setInt(
+        'default_estimate',
+        int.tryParse(defaultEst.text.trim()) ?? 60,
+      );      
       c.configureAutoSync();
       password.clear();
       secret.clear();
@@ -1630,6 +1656,15 @@ class _SettingsPageState extends State<SettingsPage> {
                     .map((v) => DropdownMenuItem(value: v, child: Text(v)))
                     .toList(),
                 onChanged: c.busy ? null : (v) => setState(() => color = v!),
+              ),
+              _heading('Планирование'),
+              TextFormField(
+                controller: defaultEst,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Время на выполнение по умолчанию (мин)',
+                  helperText: 'Подставляется в новые задачи; 1 день = 8 рабочих часов',
+                ),
               ),
               _heading('Системные напоминания'),
               const Text(
