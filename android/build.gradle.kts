@@ -12,12 +12,9 @@ subprojects {
     val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 }
-subprojects {
-    project.evaluationDependsOn(":app")
-}
 
-// Плагины (share_plus и др.) собраны против SDK 33, а их androidx-зависимости
-// требуют 34+. Принудительно поднимаем compileSdk всем android-библиотекам.
+// ВАЖНО: регистрируем afterEvaluate ДО evaluationDependsOn(":app"),
+// иначе Gradle падает с "project is already evaluated".
 subprojects {
     afterEvaluate {
         if (plugins.hasPlugin("com.android.library")) {
@@ -26,6 +23,10 @@ subprojects {
             }
         }
     }
+}
+
+subprojects {
+    project.evaluationDependsOn(":app")
 }
 
 tasks.register<Delete>("clean") {
