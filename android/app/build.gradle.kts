@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "ru.local.projectmanager.project_reminders"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 34
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -17,10 +17,10 @@ android {
 
     defaultConfig {
         applicationId = "ru.local.projectmanager.project_reminders"
-        minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
-        versionCode = flutter.versionCode
-        versionName = flutter.versionName
+        minSdk = 21
+        targetSdk = 34
+        versionCode = flutterVersionCode.toLong()
+        versionName = flutterVersionName
     }
 
     buildTypes {
