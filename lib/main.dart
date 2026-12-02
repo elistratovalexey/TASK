@@ -56,7 +56,7 @@ Future<void> main() async {
         'pr_sync', kSyncTask,
         frequency: const Duration(minutes: 15),
         constraints: Constraints(networkType: NetworkType.connected),
-        existingWorkPolicy: ExistingWorkPolicy.keep,
+        existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
       );
       await AppShortcuts.init((t) => pendingShortcut = t);
     }
