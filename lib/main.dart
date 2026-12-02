@@ -3,6 +3,10 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'ui_common.dart';
 
+
+import 'package:flutter/foundation.dart';
+import 'project_picker.dart';
+
 import 'features_page.dart';
 import 'l10n.dart';
 import 'accessibility.dart';
@@ -56,7 +60,11 @@ Future<void> main() async {
     );
     await c.load();
     if (Platform.isWindows) {
-      await DesktopShell(c.prefs, onSync: () => c.sync(), onExit: () => exit(0)).init();
+      try {
+        await DesktopShell(c.prefs, onSync: () => c.sync(), onExit: () => exit(0)).init();
+      } catch (e) {
+        debugPrint('Оболочка Windows недоступна: $e');
+      }
     }
     if (Platform.isAndroid) {
       await Workmanager().initialize(syncCallbackDispatcher);
@@ -1204,21 +1212,17 @@ class _TaskEditorState extends State<TaskEditor> {
             const SizedBox(height: 16),
             Row(
               children: [
-                Expanded(child: Text('Срок: ${dateLabel(due)}')),
-                TextButton(
-                  key: const ValueKey('calc-all'),
-                  onPressed: due == null
-                      ? null
-                      : () {
-                          final v = calcStart();
-                          setState(() {
-                            startedAt = v;
-                            reminder = v;
-                          });
-                        },
-                  child: const Text('Рассчитать всё'),
-                ),
+                          Expanded(
+                            child: ProjectPicker(
+                              tree: tree,
+                              selected: selected,
+                              enabled: !c.busy,
+                              onChanged: (v) => setState(() => projectId = v),
+                            ),
+                          ),
               ],
+
+
             ),
             Wrap(
               children: [
