@@ -1,7 +1,7 @@
 /// Excel-экспорт в изоляте, чтобы не блокировать UI.
 library;
 
-import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart';
 import 'domain.dart';
 import 'export.dart';
