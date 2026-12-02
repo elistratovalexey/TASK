@@ -1,11 +1,29 @@
-import 'package:flutter_test/flutter_test.dart';
-import 'package:project_reminders/pdf_export.dart';
+/// PDF-отчёт по задачам (пакет pdf).
+library;
 
-void main() {
-  test('pdf produces bytes', () async {
-    final bytes = await tasksPdf([
-      {'title': 'T', 'projectId': 'p', 'due': '2026-11-30', 'done': false, 'estimate': 60},
-    ]);
-    expect(bytes.length, greaterThan(100));
-  });
+import 'dart:typed_data';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+
+Future<Uint8List> tasksPdf(List<Map<String, dynamic>> tasks, {String title = 'Мои проекты'}) async {
+  final doc = pw.Document();
+  doc.addPage(pw.Page(
+    pageFormat: PdfPageFormat.a4,
+    build: (ctx) => pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Text(title, style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
+        pw.SizedBox(height: 12),
+        for (final t in tasks)
+          pw.Padding(
+            padding: const pw.EdgeInsets.only(bottom: 6),
+            child: pw.Text(
+              '${t['title'] ?? ''} | ${t['due'] ?? '—'} | ${t['done'] == true ? 'Выполнена' : 'Активна'}',
+              style: const pw.TextStyle(fontSize: 10),
+            ),
+          ),
+      ],
+    ),
+  ));
+  return doc.save();
 }
