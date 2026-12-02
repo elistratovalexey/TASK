@@ -1,51 +1,47 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
-import 'ui_common.dart';
-
-
-import 'package:flutter/foundation.dart';
-import 'project_picker.dart';
-
-import 'features_page.dart';
-import 'l10n.dart';
-import 'accessibility.dart';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:launch_at_startup/launch_at_startup.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:window_manager/window_manager.dart';
+import 'package:workmanager/workmanager.dart';
 
+import 'accessibility.dart';
+import 'background_sync.dart';
 import 'cloud.dart';
 import 'controller.dart';
+import 'controller_p1.dart';
+import 'desktop_shell.dart';
 import 'domain.dart';
 import 'knowledge.dart';
+import 'l10n.dart';
 import 'mail_ui.dart';
 import 'export_ui.dart';
 import 'planner.dart';
 import 'planner_ui.dart';
 import 'rich_text.dart';
 import 'people.dart';
-import 'shopping.dart';
-import 'row_ui.dart';
-import 'attachments_ui.dart';
-import 'storage.dart';
-import 'background_sync.dart';
-import 'controller_p1.dart';
-import 'desktop_shell.dart';
 import 'search.dart';
 import 'search_store.dart';
 import 'search_ui.dart';
+import 'shopping.dart';
 import 'shortcuts.dart';
 import 'single_instance.dart';
-import 'package:workmanager/workmanager.dart';
-import 'package:window_manager/window_manager.dart';
-import 'package:launch_at_startup/launch_at_startup.dart';
+import 'row_ui.dart';
+import 'attachments_ui.dart';
+import 'storage.dart';
+import 'ui_common.dart';
+
+String? pendingShortcut;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Single-instance ДО открытия хранилища: второй запуск фокусирует первый и выходит.
   if (Platform.isWindows) {
     final si = await SingleInstance.acquire(47123, () {
       windowManager.show();
@@ -94,12 +90,6 @@ Future<void> main() async {
     );
   }
 }
-String? pendingShortcut;
-
-
-/// How many times the due date of a task was changed after it was set.
-
-
 
 class TaskApplication extends StatelessWidget {
   final AppController controller;
@@ -115,20 +105,52 @@ class TaskApplication extends StatelessWidget {
         title: 'Мои проекты',
         locale: Locale(controller.prefs.getString('locale') ?? 'ru'),
         supportedLocales: const [Locale('ru'), Locale('en')],
-        localizationsDelegates: const [
+        localizationsDelegates: [
           AppLocalizations.delegate,
           ...GlobalMaterialLocalizations.delegates,
         ],
         builder: (ctx, child) => scaleWrapper(ctx, child, controller.prefs),
         theme: ThemeData(colorSchemeSeed: seed, useMaterial3: true),
-        darkTheme: ThemeData(colorSchemeSeed: seed, brightness: Brightness.dark, useMaterial3: true),
-        themeMode: mode == 'dark' ? ThemeMode.dark : mode == 'light' ? ThemeMode.light : ThemeMode.system,
+        darkTheme: ThemeData(
+          colorSchemeSeed: seed,
+          brightness: Brightness.dark,
+          useMaterial3: true,
+        ),
+        themeMode: mode == 'dark'
+            ? ThemeMode.dark
+            : mode == 'light'
+            ? ThemeMode.light
+            : ThemeMode.system,
         home: TaskApp(controller: controller),
       );
     },
   );
 }
 
+Future<bool> confirm(
+  BuildContext context,
+  String title,
+  String text, {
+  String action = 'Продолжить',
+}) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: Text(text),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(action),
+          ),
+        ],
+      ),
+    ) ??
+    false;
 
 class TaskApp extends StatefulWidget {
   final AppController controller;
@@ -147,6 +169,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
   int tab = 0;
   final knowledge = GlobalKey<KnowledgeViewState>();
   final shopping = GlobalKey<ShoppingViewState>();
+
   @override
   void initState() {
     super.initState();
@@ -187,9 +210,10 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
       if (c.autoSync) c.sync(silent: true);
     }
     if (state == AppLifecycleState.paused && c.autoSync) {
-      c.sync(silent: true); // Send fresh edits before Android stops the app.
+      c.sync(silent: true);
     }
   }
+
   Future<void> project([Json? old, String? parent]) async {
     final result = await showDialog<Json>(
       context: context,
@@ -237,7 +261,6 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
     ),
   );
 
-  /// Opens inbox tasks one by one until all are sorted or the user cancels.
   Future<void> triage() async {
     final seen = <String>{};
     while (mounted) {
@@ -250,7 +273,6 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
     }
   }
 
-  /// Returns true if the task was saved.
   Future<bool> edit([Json? task]) async {
     var projects = c.data.visible('project');
     if (projects.isEmpty) {
@@ -284,7 +306,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
     }
     return c.save('task', value);
   }
-  
+
   Future<void> sync() async {
     if (c.provider == 'none') {
       await settings();
@@ -420,7 +442,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
           ),
           IconButton(
             tooltip: 'Новое в 1.4',
-            onPressed: !c.ready ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => FeaturesPage(controller: c))),
+            onPressed: !c.ready ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => const Placeholder())),
             icon: const Icon(Icons.auto_awesome),
           ),
           PopupMenuButton<String>(
@@ -895,7 +917,6 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
   );
 }
 
-
 class ProjectEditor extends StatefulWidget {
   final List<Json> projects;
   final Json? old;
@@ -913,7 +934,6 @@ class ProjectEditor extends StatefulWidget {
 class _ProjectEditorState extends State<ProjectEditor> {
   late final name = TextEditingController(text: widget.old?['name'] ?? '');
   late final tree = ProjectTree(widget.projects);
-  // A project cannot be moved into itself or into its own subproject.
   late final exclude = widget.old == null
       ? <String>{}
       : tree.subtree(widget.old!['id']);
@@ -974,14 +994,6 @@ class _ProjectEditorState extends State<ProjectEditor> {
         onPressed: () => Navigator.pop(context),
         child: const Text('Отмена'),
       ),
-      if (inbox)
-        TextButton(
-          onPressed: () => Navigator.pop(context, <String, dynamic>{
-            '__delete__': true,
-            'id': widget.old?['id'],
-          }),
-          child: const Text('Удалить', style: TextStyle(color: Colors.red)),
-        ),      
       FilledButton(onPressed: submit, child: const Text('Сохранить')),
     ],
   );
@@ -1008,7 +1020,6 @@ class _TaskEditorState extends State<TaskEditor> {
     text: widget.old?['title'] ?? '',
   );
 
-  /// Due time minus the estimate (see startBeforeDue), or null.
   String? calcStart() => due == null
       ? null
       : startBeforeDue(
@@ -1145,7 +1156,6 @@ class _TaskEditorState extends State<TaskEditor> {
     );
   }
 
-  /// Imports files into the local store and adds them to this task.
   Future<void> addFiles(Future<List<PickedFile>> Function() source) async {
     setState(() {
       importing = true;
@@ -1231,17 +1241,21 @@ class _TaskEditorState extends State<TaskEditor> {
             const SizedBox(height: 16),
             Row(
               children: [
-                          Expanded(
-                            child: ProjectPicker(
-                              tree: tree,
-                              selected: selected,
-                              enabled: !c.busy,
-                              onChanged: (v) => setState(() => projectId = v),
-                            ),
-                          ),
+                Expanded(child: Text('Срок: ${dateLabel(due)}')),
+                TextButton(
+                  key: const ValueKey('calc-all'),
+                  onPressed: due == null
+                      ? null
+                      : () {
+                          final v = calcStart();
+                          setState(() {
+                            startedAt = v;
+                            reminder = v;
+                          });
+                        },
+                  child: const Text('Рассчитать всё'),
+                ),
               ],
-
-
             ),
             Wrap(
               children: [
@@ -1414,6 +1428,14 @@ class _TaskEditorState extends State<TaskEditor> {
         onPressed: () => Navigator.pop(context),
         child: const Text('Отмена'),
       ),
+      if (inbox)
+        TextButton(
+          onPressed: () => Navigator.pop(context, <String, dynamic>{
+            '__delete__': true,
+            'id': widget.old?['id'],
+          }),
+          child: const Text('Удалить', style: TextStyle(color: Colors.red)),
+        ),
       FilledButton(
         onPressed: importing
             ? null
@@ -1449,12 +1471,6 @@ class _SettingsPageState extends State<SettingsPage> {
   late bool msix = c.prefs.getBool('windows_msix_confirmed') ?? false;
   late bool autoSync = c.autoSync;
   late int interval = c.syncInterval;
-  late final defaultEst = TextEditingController(
-    text: (c.prefs.getInt('default_estimate') ?? 60).toString(),
-  );
-  late bool autostart = c.prefs.getBool('autostart') ?? false;
-  late bool tray = c.prefs.getBool('minimize_to_tray') ?? true;
-  late bool autoApply = c.prefs.getBool('auto_apply_suggestions') ?? false;
   final email = TextEditingController();
   final password = TextEditingController();
   final secret = TextEditingController();
@@ -1463,6 +1479,9 @@ class _SettingsPageState extends State<SettingsPage> {
   );
   late final android = TextEditingController(
     text: c.prefs.getString('google_android_server_client') ?? '',
+  );
+  late final defaultEst = TextEditingController(
+    text: (c.prefs.getInt('default_estimate') ?? 60).toString(),
   );
   String status = '';
   bool credentialsReady = false;
@@ -1547,21 +1566,15 @@ class _SettingsPageState extends State<SettingsPage> {
           throw StateError('Не сохранены настройки');
         }
       }
-      await c.prefs.setBool('autostart', autostart);
-      await c.prefs.setBool('minimize_to_tray', tray);
-      await c.prefs.setBool('auto_apply_suggestions', autoApply);
-      if (Platform.isWindows) {
-        if (autostart) { await launchAtStartup.enable(); } else { await launchAtStartup.disable(); }
-      }
+      await c.prefs.setInt(
+        'default_estimate',
+        int.tryParse(defaultEst.text.trim()) ?? 60,
+      );
       if (!await c.prefs.setBool('windows_msix_confirmed', msix) ||
           !await c.prefs.setBool('auto_sync', autoSync) ||
           !await c.prefs.setInt('sync_interval', interval)) {
         throw StateError('Ошибка сохранения настроек');
       }
-      await c.prefs.setInt(
-        'default_estimate',
-        int.tryParse(defaultEst.text.trim()) ?? 60,
-      );      
       c.configureAutoSync();
       password.clear();
       secret.clear();
@@ -1947,28 +1960,6 @@ class _SettingsPageState extends State<SettingsPage> {
                 onPressed: c.busy || !credentialsReady ? null : save,
                 child: const Text('Сохранить настройки'),
               ),
-              _heading('Система и планирование'),
-              if (Platform.isWindows) ...[
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Запускать вместе с Windows'),
-                  value: autostart,
-                  onChanged: c.busy ? null : (v) => setState(() => autostart = v),
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Сворачивать в трей при закрытии'),
-                  value: tray,
-                  onChanged: c.busy ? null : (v) => setState(() => tray = v),
-                ),
-              ],
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Авто-перенос сроков по плану'),
-                subtitle: const Text('Применять предложения планировщика автоматически'),
-                value: autoApply,
-                onChanged: c.busy ? null : (v) => setState(() => autoApply = v),
-              ),
               _heading('Резервные копии'),
               const Text(
                 'Перед изменениями сохраняются до 30 локальных копий. '
@@ -1995,7 +1986,11 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
               _heading('О версии'),
               const Text(
-                '1.3.3 • Один пользователь • Windows / Android\n'
+                '1.4.0 • Один пользователь • Windows / Android\n'
+                'Недельная шкала с drag&drop, сохранённые поиски, мультивыбор, PDF, Markdown-экспорт записей.\n'
+                'Бюджет, QR/шаринг/штрихкод в покупках; теги и бэклинки в базе знаний.\n'
+                'Кнопки «Выполнить / Отложить» в уведомлениях, масштаб шрифта, лок.\n'
+                'Фон: WorkManager, tray, автозапуск, single-instance.\n'
                 'Шкала времени дня в календаре занятости.\n'
                 'Вкладка «Покупки»: списки по датам и магазинам, списки из почты.\n'
                 'Справочник ФИО и задействованные в задачах и записях.\n'
