@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 
 class AppLocalizations {
   final Locale locale;
@@ -30,7 +31,8 @@ class _Delegate extends LocalizationsDelegate<AppLocalizations> {
   @override
   bool isSupported(Locale locale) => ['ru', 'en'].contains(locale.languageCode);
   @override
-  Future<AppLocalizations> load(Locale locale) async => AppLocalizations(locale);
+  Future<AppLocalizations> load(Locale locale) =>
+      SynchronousFuture(AppLocalizations(locale));
   @override
   bool shouldReload(_Delegate old) => false;
 }
