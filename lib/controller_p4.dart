@@ -4,7 +4,6 @@ library;
 import 'controller.dart';
 import 'domain.dart';
 import 'knowledge_extra.dart';
-import 'shopping_extra.dart';
 
 extension ControllerP4 on AppController {
   Future<bool> setListBudget(Json list, double? budget) {
