@@ -2,6 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'features_page.dart';
+import 'l10n.dart';
+import 'accessibility.dart';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -215,20 +219,16 @@ class TaskApplication extends StatelessWidget {
       return MaterialApp(
         debugShowCheckedModeBanner: false,
         title: 'Мои проекты',
-        locale: const Locale('ru'),
-        supportedLocales: const [Locale('ru')],
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        locale: Locale(controller.prefs.getString('locale') ?? 'ru'),
+        supportedLocales: const [Locale('ru'), Locale('en')],
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        builder: (ctx, child) => scaleWrapper(ctx, child, controller.prefs),
         theme: ThemeData(colorSchemeSeed: seed, useMaterial3: true),
-        darkTheme: ThemeData(
-          colorSchemeSeed: seed,
-          brightness: Brightness.dark,
-          useMaterial3: true,
-        ),
-        themeMode: mode == 'dark'
-            ? ThemeMode.dark
-            : mode == 'light'
-            ? ThemeMode.light
-            : ThemeMode.system,
+        darkTheme: ThemeData(colorSchemeSeed: seed, brightness: Brightness.dark, useMaterial3: true),
+        themeMode: mode == 'dark' ? ThemeMode.dark : mode == 'light' ? ThemeMode.light : ThemeMode.system,
         home: TaskApp(controller: controller),
       );
     },
@@ -523,6 +523,11 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
             tooltip: 'Настройки',
             onPressed: c.busy || !c.ready ? null : settings,
             icon: const Icon(Icons.settings_outlined),
+          ),
+          IconButton(
+            tooltip: 'Новое в 1.4',
+            onPressed: !c.ready ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => FeaturesPage(controller: c))),
+            icon: const Icon(Icons.auto_awesome),
           ),
           PopupMenuButton<String>(
             tooltip: 'Ещё',
