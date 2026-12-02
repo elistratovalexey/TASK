@@ -271,9 +271,20 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
       ),
     );
     if (value == null) return false;
+    if (value['__delete__'] == true) {
+      if (task == null) return false;
+      final yes = await confirm(
+        context,
+        'Удалить задачу из почты?',
+        task['title'] as String,
+        action: 'Удалить',
+      );
+      if (!yes) return true;
+      return c.save('task', task, deleted: true);
+    }
     return c.save('task', value);
   }
-
+  
   Future<void> sync() async {
     if (c.provider == 'none') {
       await settings();
@@ -963,6 +974,14 @@ class _ProjectEditorState extends State<ProjectEditor> {
         onPressed: () => Navigator.pop(context),
         child: const Text('Отмена'),
       ),
+      if (inbox)
+        TextButton(
+          onPressed: () => Navigator.pop(context, <String, dynamic>{
+            '__delete__': true,
+            'id': widget.old?['id'],
+          }),
+          child: const Text('Удалить', style: TextStyle(color: Colors.red)),
+        ),      
       FilledButton(onPressed: submit, child: const Text('Сохранить')),
     ],
   );
