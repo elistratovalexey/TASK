@@ -34,6 +34,9 @@ dependencies:
   hotkey_manager: ^0.2.3
   launch_at_startup: ^0.3.1
   quick_actions: ^1.0.7
+  share_plus: ^7.2.1
+  qr_flutter: ^4.1.0
+  mobile_scanner: ^5.1.1
 flutter:
   uses-material-design: true
   assets:
