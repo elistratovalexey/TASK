@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'notification_actions.dart';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -27,6 +28,8 @@ class Reminders {
           guid: '76ba624c-ae22-42bd-a926-b89c0b26323e',
         ),
       ),
+      onDidReceiveNotificationResponse: notificationForegroundHandler,
+      onDidReceiveBackgroundNotificationResponse: notificationBackgroundHandler,
     );
     initialized = true;
   }
@@ -48,17 +51,10 @@ class Reminders {
         'Точное время: ${exact == true ? "разрешено" : "не разрешено, возможна задержка"}.';
   }
 
-  NotificationDetails get details => const NotificationDetails(
-    android: AndroidNotificationDetails(
-      'project_tasks_v2',
-      'Задачи проектов',
-      channelDescription: 'Напоминания о ваших задачах',
-      importance: Importance.high,
-      priority: Priority.high,
-      category: AndroidNotificationCategory.reminder,
-    ),
-    windows: WindowsNotificationDetails(),
-  );
+  NotificationDetails get details => NotificationDetails(
+        android: taskDetailsWithActions(),
+        windows: const WindowsNotificationDetails(),
+      ); 
   Future<AndroidScheduleMode> mode() async {
     if (!Platform.isAndroid) return AndroidScheduleMode.exactAllowWhileIdle;
     final android = plugin
