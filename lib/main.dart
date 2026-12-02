@@ -323,7 +323,8 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
           setState(() => tab = 2);
         } else if (s == AppShortcuts.calendar) {
           planning();
-        });
+        }
+      });
     }
   }
 
@@ -350,7 +351,6 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
       c.sync(silent: true); // Send fresh edits before Android stops the app.
     }
   }
-
   Future<void> project([Json? old, String? parent]) async {
     final result = await showDialog<Json>(
       context: context,
