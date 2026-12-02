@@ -183,7 +183,7 @@ class AppController extends ChangeNotifier {
       throw StateError('Сначала разрешите конфликты проектов.');
     }
     await mutate((d) {
-      for (final t in d.visible('task')) {
+      for (final t in data.visible('task')) {
         if (ids.contains(t['projectId']) && !d.conflicted('task', t['id'])) {
           d.write('task', t, device, deleted: true);
         }
@@ -579,8 +579,8 @@ class AppController extends ChangeNotifier {
     required String version,
     String notes = '',
   }) async {
-    if (!RegExp(r'^\d+\.\d+\.\d+$').hasMatch(version)) {
-      throw StateError('Версия должна быть вида 1.0.1');
+    if (!RegExp(r'^\d+\.\d+\.\d+(\.\d+)?$').hasMatch(version)) {
+      throw StateError('Версия должна быть вида 1.0.1 или 1.0.1.7');
     }
     final v3 = version.split('.').take(3).join('.');
     if (msix == null && apk == null) {
@@ -590,7 +590,7 @@ class AppController extends ChangeNotifier {
     try {
       final old = await store.readText('update.json');
       final files = <String, Map<String, dynamic>>{
-        if (old != null && UpdateManifest.parse(old).version == version)
+        if (old != null && UpdateManifest.parse(old).version == v3)
           ...UpdateManifest.parse(old).files,
       };
       for (final (key, file) in [('windows', msix), ('android', apk)]) {
@@ -604,7 +604,7 @@ class AppController extends ChangeNotifier {
         };
       }
       final m = UpdateManifest(
-        version,
+        v3,
         notes,
         DateTime.now().toUtc().toIso8601String(),
         files,
@@ -661,9 +661,7 @@ class AppController extends ChangeNotifier {
         .where((e) => e.contains('@'))
         .toList();
     if (user.isEmpty || password.isEmpty) {
-      throw StateError(
-        'Укажите почтовый ящик и пароль для внешнего приложения.',
-      );
+      throw StateError('Укажите почтовый ящик и пароль для внешнего приложения.');
     }
     if (senders.isEmpty) {
       throw StateError(

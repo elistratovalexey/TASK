@@ -7,6 +7,7 @@ import 'package:project_reminders/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'domain_test.dart' show base, task;
 import 'widget_test.dart' show WidgetRepository;
+import 'package:project_reminders/ui_common.dart';
 
 void main() {
   group('Время выполнения', () {

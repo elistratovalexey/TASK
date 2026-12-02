@@ -11,7 +11,7 @@ Future<Uint8List> tasksPdf(List<Map<String, dynamic>> tasks, {String title = 'М
     pageFormat: PdfPageFormat.a4,
     build: (ctx) => [
       pw.Header(level: 0, text: title),
-      pw.Table.fromTextArray(
+      pw.TableHelper.fromTextArray(
         headers: ['Задача', 'Проект', 'Срок', 'Статус', 'Оценка'],
         data: [
           for (final t in tasks)
