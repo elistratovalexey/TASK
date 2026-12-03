@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
-
+import 'project_picker.dart';
 import 'features_page.dart';
 
 import 'package:file_selector/file_selector.dart';
@@ -542,29 +542,14 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
                       child: Row(
                         children: [
                           Expanded(
-                            child: DropdownButtonFormField<String>(
-                              key: ValueKey(
-                                'project:$selected:${projects.length}',
-                              ),
-                              initialValue: selected,
-                              isExpanded: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Проект',
-                                border: OutlineInputBorder(),
-                              ),
-                              items: [
-                                const DropdownMenuItem(
-                                  value: '',
-                                  child: Text('Все проекты'),
-                                ),
-                                ...projectItems(tree),
-                              ],
-                              onChanged: c.busy
-                                  ? null
-                                  : (v) => setState(() => projectId = v!),
+                            child: ProjectPicker(
+                              tree: tree,
+                              selected: selected,
+                              allowAll: true,
+                              enabled: !c.busy,
+                              onChanged: (v) => setState(() => projectId = v),
                             ),
-                          ),
-                          IconButton(
+                          ),                          IconButton(
                             tooltip: 'Создать проект',
                             onPressed: c.busy ? null : project,
                             icon: const Icon(Icons.create_new_folder_outlined),
@@ -1199,26 +1184,14 @@ class _TaskEditorState extends State<TaskEditor> {
               autofocus: true,
               decoration: const InputDecoration(labelText: 'Название задачи'),
             ),
-            DropdownButtonFormField<String>(
-              initialValue: pid,
-              isExpanded: true,
-              decoration: InputDecoration(
-                labelText: 'Проект',
-                helperText: inbox && pid.isEmpty
-                    ? 'Письмо из почты: выберите проект, срок и приоритет'
-                    : null,
-              ),
-              items: [
-                if (pid.isEmpty)
-                  const DropdownMenuItem(
-                    value: '',
-                    child: Text('— выберите проект —'),
-                  ),
-                ...projectItems(tree),
-              ],
-              onChanged: (v) => setState(() => pid = v!),
-            ),
-            DropdownButtonFormField<int>(
+            ProjectPicker(
+              tree: tree,
+              selected: pid,
+              helperText: inbox && pid.isEmpty
+                  ? 'Письмо из почты: выберите проект, срок и приоритет'
+                  : null,
+              onChanged: (v) => setState(() => pid = v),
+            ),            DropdownButtonFormField<int>(
               initialValue: priority,
               decoration: const InputDecoration(labelText: 'Приоритет'),
               items: const [

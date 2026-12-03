@@ -1,4 +1,6 @@
-/// Сворачиваемое дерево проектов: при открытии всё свёрнуто до верхнего уровня.
+/// Сворачиваемое дерево проектов: у каждого родителя, включая верхний уровень,
+/// есть переключатель раскрытия. При каждом открытии дерево свёрнуто до
+/// верхнего уровня. Используется в поле «Проект» и в карточке задачи.
 library;
 
 import 'package:flutter/material.dart';
@@ -9,28 +11,53 @@ class ProjectPicker extends StatelessWidget {
   final String selected;
   final ValueChanged<String> onChanged;
   final bool enabled;
+  final bool allowAll;
+  final String emptyLabel;
+  final String? helperText;
+  final Set<String> exclude;
+
   const ProjectPicker({
     super.key,
     required this.tree,
     required this.selected,
     required this.onChanged,
     this.enabled = true,
+    this.allowAll = false,
+    this.emptyLabel = '— выберите проект —',
+    this.helperText,
+    this.exclude = const {},
   });
 
-  String get label => selected.isEmpty || !tree.byId.containsKey(selected)
-      ? 'Все проекты'
-      : tree.path(selected);
+  bool get hasSelection =>
+      selected.isNotEmpty && tree.byId.containsKey(selected);
+
+  String get label {
+    if (hasSelection) return tree.path(selected);
+    return allowAll ? 'Все проекты' : emptyLabel;
+  }
 
   @override
   Widget build(BuildContext context) => InkWell(
         onTap: enabled ? () => _open(context) : null,
         child: InputDecorator(
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: 'Проект',
-            border: OutlineInputBorder(),
+            border: const OutlineInputBorder(),
+            helperText: helperText,
           ),
+          isEmpty: !hasSelection && !allowAll,
           child: Row(children: [
-            Expanded(child: Text(label, overflow: TextOverflow.ellipsis)),
+            Expanded(
+              child: Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: hasSelection || allowAll
+                      ? Theme.of(context).textTheme.bodyLarge?.color
+                      : Theme.of(context).hintColor,
+                ),
+              ),
+            ),
             const Icon(Icons.arrow_drop_down),
           ]),
         ),
@@ -38,7 +65,7 @@ class ProjectPicker extends StatelessWidget {
 
   void _open(BuildContext context) {
     // Состояние раскрытия живёт только внутри диалога:
-    // каждое открытие — свёрнуто до верхнего уровня.
+    // каждое открытие — всё свёрнуто до верхнего уровня.
     final expanded = <String>{};
     showDialog<void>(
       context: context,
@@ -46,20 +73,24 @@ class ProjectPicker extends StatelessWidget {
         builder: (ctx, setState) {
           final rows = <Widget>[];
           void walk(String id, int depth) {
+            if (exclude.contains(id)) return;
             final p = tree.byId[id]!;
-            final kids = tree.children[id] ?? const <Json>[];
+            final kids = (tree.children[id] ?? const <Json>[])
+                .where((k) => !exclude.contains(k['id']))
+                .toList();
+            final open = expanded.contains(id);
             rows.add(Row(children: [
               SizedBox(width: 16.0 * depth),
               if (kids.isNotEmpty)
                 IconButton(
-                  tooltip: expanded.contains(id) ? 'Свернуть' : 'Развернуть',
-                  icon: Icon(expanded.contains(id)
-                      ? Icons.expand_more
-                      : Icons.chevron_right),
+                  tooltip: open ? 'Свернуть' : 'Развернуть',
+                  icon: Icon(open ? Icons.expand_more : Icons.chevron_right),
                   onPressed: () => setState(() {
-                    expanded.contains(id)
-                        ? expanded.remove(id)
-                        : expanded.add(id);
+                    if (open) {
+                      expanded.remove(id);
+                    } else {
+                      expanded.add(id);
+                    }
                   }),
                 )
               else
@@ -84,24 +115,32 @@ class ProjectPicker extends StatelessWidget {
               ),
               if (selected == id) const Icon(Icons.check, size: 18),
             ]));
-            if (expanded.contains(id)) {
+            if (open) {
               for (final k in kids) {
                 walk(k['id'] as String, depth + 1);
               }
             }
           }
 
-          rows.add(InkWell(
-            onTap: () {
-              onChanged('');
-              Navigator.pop(ctx);
-            },
-            child: const Padding(
-              padding: EdgeInsets.symmetric(vertical: 10),
-              child: Text('Все проекты',
-                  style: TextStyle(fontWeight: FontWeight.w600)),
-            ),
-          ));
+          if (allowAll) {
+            rows.add(InkWell(
+              onTap: () {
+                onChanged('');
+                Navigator.pop(ctx);
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Row(children: [
+                  const SizedBox(width: 48),
+                  const Expanded(
+                    child: Text('Все проекты',
+                        style: TextStyle(fontWeight: FontWeight.w600)),
+                  ),
+                  if (selected.isEmpty) const Icon(Icons.check, size: 18),
+                ]),
+              ),
+            ));
+          }
           for (final r in tree.roots) {
             walk(r['id'] as String, 0);
           }
