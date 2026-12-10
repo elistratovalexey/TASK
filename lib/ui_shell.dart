@@ -1,4 +1,4 @@
-/// Оболочка «почтового» интерфейса: рельса, сайдбар (все вкладки), панели чтения.
+/// Оболочка «почтового» интерфейса: рельса, сайдбар, правые панели чтения.
 library;
 
 import 'package:flutter/material.dart';
@@ -44,6 +44,8 @@ class UiRail extends StatelessWidget {
 class ProjectsSidebar extends StatefulWidget {
   final AppController c;
   final int tab;
+  final ValueChanged<int> onTab;
+  final VoidCallback onCreateRecord;
   final String selectedId;
   final ValueChanged<String> onSelect;
   final String project;
@@ -56,8 +58,6 @@ class ProjectsSidebar extends StatefulWidget {
   final ValueChanged<String> onProjectMenu;
   final void Function(String name, String query) onApplyView;
   final ValueChanged<String> onDeleteView;
-  final ValueChanged<int> onTab;
-  final VoidCallback onCreateRecord;
   const ProjectsSidebar({super.key, required this.c, required this.tab, required this.onTab, required this.onCreateRecord, required this.selectedId, required this.onSelect, required this.project, required this.filter, required this.onProject, required this.onFilter, required this.personId, required this.onPerson, required this.onCreateProject, required this.onProjectMenu, required this.onApplyView, required this.onDeleteView});
   @override
   State<ProjectsSidebar> createState() => _ProjectsSidebarState();
@@ -70,7 +70,6 @@ class _ProjectsSidebarState extends State<ProjectsSidebar> {
   void initState() {
     super.initState();
     expand.addAll(ProjectTree(c.data.visible('project')).roots.map((p) => p['id'] as String));
-    expand.addAll(ProjectTree(c.data.visible('note'), nameKey: 'title').roots.map((p) => p['id'] as String));
   }
   @override
   Widget build(BuildContext context) {
@@ -125,7 +124,6 @@ class _ProjectsSidebarState extends State<ProjectsSidebar> {
                   ? const Icon(Icons.article_outlined, size: 18)
                   : IconButton(iconSize: 18, icon: Icon(expand.contains(id) ? Icons.expand_more : Icons.chevron_right), onPressed: () => setState(() => expand.contains(id) ? expand.remove(id) : expand.add(id))),
               title: Text(n['title'] as String, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
-              subtitle: kids.isEmpty ? null : Text('Разделов: ${kids.length}', style: const TextStyle(fontSize: 11)),
               onTap: () => widget.onSelect(id),
             ),
             if (expand.contains(id)) noteLevel(kids, depth + 1),
@@ -138,7 +136,6 @@ class _ProjectsSidebarState extends State<ProjectsSidebar> {
         title: const Text('Мои проекты', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
         subtitle: const Text('elistratov.alexey', style: TextStyle(fontSize: 11)),
       ),
-      const Divider(),
       Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
         IconButton(tooltip: 'Задачи', isSelected: widget.tab == 0, onPressed: () => widget.onTab(0), icon: const Icon(Icons.checklist_outlined)),
         IconButton(tooltip: 'База знаний', isSelected: widget.tab == 1, onPressed: () => widget.onTab(1), icon: const Icon(Icons.menu_book_outlined)),
@@ -152,6 +149,7 @@ class _ProjectsSidebarState extends State<ProjectsSidebar> {
           label: Text(widget.tab == 0 ? 'Создать проект' : widget.tab == 1 ? 'Новая запись' : 'Новый список'),
         ),
       ),
+      const Divider(),
       if (widget.tab == 0) ...[
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
@@ -167,14 +165,6 @@ class _ProjectsSidebarState extends State<ProjectsSidebar> {
             onChanged: (v) => widget.onPerson(v ?? ''),
           ),
         ),
-        ListTile(
-          dense: true,
-          selected: widget.project.isEmpty,
-          leading: const Icon(Icons.apps, size: 20),
-          title: const Text('Все проекты', style: TextStyle(fontSize: 13)),
-          onTap: () => widget.onProject(''),
-        ),
-        const Divider(),
         for (final (k, ic, lb, ct) in smart)
           ListTile(
             dense: true,
@@ -187,13 +177,13 @@ class _ProjectsSidebarState extends State<ProjectsSidebar> {
         const Divider(),
         Padding(padding: const EdgeInsets.fromLTRB(8, 8, 8, 4), child: Text('ПРОЕКТЫ', style: Theme.of(context).textTheme.labelSmall)),
         if (tree.roots.isEmpty)
-          const ListTile(dense: true, leading: Icon(Icons.folder_off_outlined, size: 18), title: Text('Проектов пока нет', style: TextStyle(fontSize: 12)), subtitle: Text('Создайте проект кнопкой выше — здесь появится дерево.', style: TextStyle(fontSize: 11)))
+          const ListTile(dense: true, leading: Icon(Icons.folder_off_outlined, size: 18), title: Text('Проектов пока нет', style: TextStyle(fontSize: 12)), subtitle: Text('Создайте проект кнопкой выше.', style: TextStyle(fontSize: 11)))
         else
           projLevel(tree.roots, 0),
         const Divider(),
         Padding(padding: const EdgeInsets.fromLTRB(8, 8, 8, 4), child: Text('СОХРАНЁННЫЕ ВИДЫ', style: Theme.of(context).textTheme.labelSmall)),
         if (views.isEmpty)
-          const ListTile(dense: true, leading: Icon(Icons.bookmark_add_outlined, size: 18), title: Text('Нет сохранённых видов', style: TextStyle(fontSize: 12)), subtitle: Text('Сохраните текущий поиск и фильтры кнопкой в панели поиска — вид появится здесь.', style: TextStyle(fontSize: 11)))
+          const ListTile(dense: true, leading: Icon(Icons.bookmark_add_outlined, size: 18), title: Text('Нет сохранённых видов', style: TextStyle(fontSize: 12)), subtitle: Text('Сохраните текущий поиск кнопкой в панели поиска.', style: TextStyle(fontSize: 11)))
         else
           for (final s in views)
             ListTile(
@@ -206,32 +196,20 @@ class _ProjectsSidebarState extends State<ProjectsSidebar> {
             ),
       ],
       if (widget.tab == 1) ...[
-        ListTile(
-          dense: true,
-          selected: widget.selectedId.isEmpty,
-          leading: const Icon(Icons.apps, size: 20),
-          title: const Text('Все записи', style: TextStyle(fontSize: 13)),
-          onTap: () => widget.onSelect(''),
-        ),
+        ListTile(dense: true, selected: widget.selectedId.isEmpty, leading: const Icon(Icons.apps, size: 20), title: const Text('Все записи', style: TextStyle(fontSize: 13)), onTap: () => widget.onSelect('')),
         const Divider(),
         Padding(padding: const EdgeInsets.fromLTRB(8, 8, 8, 4), child: Text('ЗАПИСИ', style: Theme.of(context).textTheme.labelSmall)),
         if (noteTree.roots.isEmpty)
-          const ListTile(dense: true, leading: Icon(Icons.note_add_outlined, size: 18), title: Text('Записей пока нет', style: TextStyle(fontSize: 12)), subtitle: Text('Нажмите «Запись» справа внизу, чтобы добавить первую.', style: TextStyle(fontSize: 11)))
+          const ListTile(dense: true, leading: Icon(Icons.note_add_outlined, size: 18), title: Text('Записей пока нет', style: TextStyle(fontSize: 12)))
         else
           noteLevel(noteTree.roots, 0),
       ],
       if (widget.tab == 2) ...[
-        ListTile(
-          dense: true,
-          selected: widget.selectedId.isEmpty,
-          leading: const Icon(Icons.apps, size: 20),
-          title: const Text('Все списки', style: TextStyle(fontSize: 13)),
-          onTap: () => widget.onSelect(''),
-        ),
+        ListTile(dense: true, selected: widget.selectedId.isEmpty, leading: const Icon(Icons.apps, size: 20), title: const Text('Все списки', style: TextStyle(fontSize: 13)), onTap: () => widget.onSelect('')),
         const Divider(),
         Padding(padding: const EdgeInsets.fromLTRB(8, 8, 8, 4), child: Text('СПИСКИ ПОКУПОК', style: Theme.of(context).textTheme.labelSmall)),
         if (lists.isEmpty)
-          const ListTile(dense: true, leading: Icon(Icons.playlist_add_outlined, size: 18), title: Text('Списков пока нет', style: TextStyle(fontSize: 12)), subtitle: Text('Нажмите «Список», выберите дату и магазин.', style: TextStyle(fontSize: 11)))
+          const ListTile(dense: true, leading: Icon(Icons.playlist_add_outlined, size: 18), title: Text('Списков пока нет', style: TextStyle(fontSize: 12)))
         else
           for (final l in lists)
             ListTile(
@@ -290,7 +268,6 @@ class TaskReadPane extends StatelessWidget {
             Chip(label: Text(tree.byId.containsKey(task['projectId']) ? tree.path(task['projectId']) : '—', style: const TextStyle(fontSize: 11))),
             Chip(label: Text(task['done'] == true ? 'Выполнена' : 'Активна', style: const TextStyle(fontSize: 11))),
             if (task['priority'] == 2) const Chip(label: Text('★ Важная', style: TextStyle(fontSize: 11))),
-            for (final g in (task['tags'] as List? ?? const [])) Chip(label: Text('#$g', style: const TextStyle(fontSize: 11))),
           ]),
           const SizedBox(height: 12),
           Wrap(spacing: 8, children: [
@@ -395,6 +372,13 @@ class _ListReadPaneState extends State<ListReadPane> {
   @override
   void dispose() { input.dispose(); super.dispose(); }
   Future<void> saveItems(List<Json> items) => c.save('purchase_list', {...list, 'items': items});
+  void add() {
+    final t = input.text.trim();
+    if (t.isEmpty) return;
+    final items = [...(list['items'] as List).cast<Json>(), {'id': uuid.v4(), 'text': t, 'done': false}];
+    input.clear();
+    saveItems(items);
+  }
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -435,12 +419,5 @@ class _ListReadPaneState extends State<ListReadPane> {
         ])),
       ]),
     );
-  }
-  void add() {
-    final t = input.text.trim();
-    if (t.isEmpty) return;
-    final items = [...(list['items'] as List).cast<Json>(), {'id': uuid.v4(), 'text': t, 'done': false}];
-    input.clear();
-    saveItems(items);
   }
 }

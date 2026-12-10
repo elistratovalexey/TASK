@@ -42,6 +42,7 @@ import 'ui_common.dart';
 import 'ui_themes.dart';
 import 'version.dart';
 import 'ui_shell.dart';
+import 'ui_columns.dart';
 import 'quick_add.dart';
 import 'command_palette.dart';
 import 'focus_timer.dart';
@@ -183,8 +184,8 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
   String readNoteId = '';
   String readListId = '';
   final knowledge = GlobalKey<KnowledgeViewState>();
-  Timer? _calTimer;
   final shopping = GlobalKey<ShoppingViewState>();
+  Timer? _calTimer;
 
   @override
   void initState() {
@@ -236,19 +237,13 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
       }
       if (c.autoSync) c.sync(silent: true);
     }
-    if (state == AppLifecycleState.paused && c.autoSync) {
-      c.sync(silent: true);
-    }
+    if (state == AppLifecycleState.paused && c.autoSync) c.sync(silent: true);
   }
 
   Future<void> project([Json? old, String? parent]) async {
     final result = await showDialog<Json>(
       context: context,
-      builder: (_) => ProjectEditor(
-        projects: c.data.visible('project'),
-        old: old,
-        parentId: old?['parentId'] ?? parent,
-      ),
+      builder: (_) => ProjectEditor(projects: c.data.visible('project'), old: old, parentId: old?['parentId'] ?? parent),
     );
     if (result != null) await c.save('project', result);
   }
@@ -256,44 +251,24 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
   Future<void> deleteProject(Json p) async {
     final tree = ProjectTree(c.data.visible('project'));
     final ids = tree.subtree(p['id']);
-    final tasks = c.data
-        .visible('task')
-        .where((t) => ids.contains(t['projectId']))
-        .length;
-    final yes = await confirm(
-      context,
-      'Удалить проект?',
-      '«${tree.path(p['id'])}»\n'
-          'Подпроектов: ${ids.length - 1}, задач: $tasks. '
-          'Всё это будет удалено на всех устройствах после синхронизации. '
-          'Перед удалением сохраняется автоматическая копия.',
-      action: 'Удалить',
-    );
+    final tasks = c.data.visible('task').where((t) => ids.contains(t['projectId'])).length;
+    final yes = await confirm(context, 'Удалить проект?', '«${tree.path(p['id'])}»
+Подпроектов: ${ids.length - 1}, задач: $tasks. Всё это будет удалено на всех устройствах после синхронизации. Перед удалением сохраняется автоматическая копия.', action: 'Удалить');
     if (!yes) return;
     if (await c.deleteProject(p['id'])) setState(() => projectId = '');
   }
 
-  Future<void> planning() => Navigator.of(context).push(
-    MaterialPageRoute(
-      builder: (_) => PlanningPage(
-        controller: c,
-        onOpen: (t) async {
-          final fresh = c.data
-              .visible('task')
-              .where((x) => x['id'] == t['id'])
-              .firstOrNull;
-          if (fresh != null) await edit(fresh);
-        },
-      ),
-    ),
-  );
+  Future<void> planning() => Navigator.of(context).push(MaterialPageRoute(
+    builder: (_) => PlanningPage(controller: c, onOpen: (t) async {
+      final fresh = c.data.visible('task').where((x) => x['id'] == t['id']).firstOrNull;
+      if (fresh != null) await edit(fresh);
+    }),
+  ));
 
   Future<void> triage() async {
     final seen = <String>{};
     while (mounted) {
-      final next = c.inboxTasks
-          .where((t) => !seen.contains(t['id']))
-          .firstOrNull;
+      final next = c.inboxTasks.where((t) => !seen.contains(t['id'])).firstOrNull;
       if (next == null) break;
       seen.add(next['id']);
       if (!await edit(next)) break;
@@ -310,24 +285,12 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
     if (!mounted) return false;
     final value = await showDialog<Json>(
       context: context,
-      builder: (_) => TaskEditor(
-        controller: c,
-        projects: projects,
-        old: task,
-        projectId: projects.any((p) => p['id'] == projectId)
-            ? projectId
-            : projects.first['id'],
-      ),
+      builder: (_) => TaskEditor(controller: c, projects: projects, old: task, projectId: projects.any((p) => p['id'] == projectId) ? projectId : projects.first['id']),
     );
     if (value == null) return false;
     if (value['__delete__'] == true) {
       if (task == null) return false;
-      final yes = await confirm(
-        context,
-        'Удалить задачу из почты?',
-        task['title'] as String,
-        action: 'Удалить',
-      );
+      final yes = await confirm(context, 'Удалить задачу из почты?', task['title'] as String, action: 'Удалить');
       if (!yes) return true;
       return c.save('task', task, deleted: true);
     }
@@ -342,10 +305,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
     await c.sync();
   }
 
-  Future<void> settings() => Navigator.push(
-    context,
-    MaterialPageRoute(builder: (_) => SettingsPage(controller: c)),
-  );
+  Future<void> settings() => Navigator.push(context, MaterialPageRoute(builder: (_) => SettingsPage(controller: c)));
 
   void _scheduleCalSync() {
     final on = c.prefs.getBool('caldav_enabled') ?? ((c.prefs.getString('intake_user') ?? '').isNotEmpty);
@@ -363,13 +323,11 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
     if (p == null) return;
     showModalBottomSheet<void>(
       context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(leading: const Icon(Icons.create_new_folder_outlined), title: const Text('Добавить подпроект'), onTap: () { Navigator.pop(ctx); project(null, id); }),
-          ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('Переименовать / переместить'), onTap: () { Navigator.pop(ctx); project(p); }),
-          ListTile(leading: const Icon(Icons.delete_outline), title: const Text('Удалить с подпроектами'), onTap: () { Navigator.pop(ctx); deleteProject(p); }),
-        ]),
-      ),
+      builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        ListTile(leading: const Icon(Icons.create_new_folder_outlined), title: const Text('Добавить подпроект'), onTap: () { Navigator.pop(ctx); project(null, id); }),
+        ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('Переименовать / переместить'), onTap: () { Navigator.pop(ctx); project(p); }),
+        ListTile(leading: const Icon(Icons.delete_outline), title: const Text('Удалить с подпроектами'), onTap: () { Navigator.pop(ctx); deleteProject(p); }),
+      ])),
     );
   }
 
@@ -394,16 +352,71 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
   void _quickAdd() => showDialog(context: context, builder: (_) => QuickAddDialog(controller: c));
 
   void _palette() => showDialog(
-        context: context,
-        builder: (_) => CommandPalette(
-          controller: c,
-          onQuickAdd: _quickAdd,
-          onFeatures: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FeaturesPage(controller: c))),
-          onSettings: settings,
-          onSync: sync,
-          onOpenTask: edit,
+    context: context,
+    builder: (_) => CommandPalette(controller: c, onQuickAdd: _quickAdd, onFeatures: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FeaturesPage(controller: c))), onSettings: settings, onSync: sync, onOpenTask: edit),
+  );
+
+  void editNote(Json? n) {
+    final st = knowledge.currentState;
+    if (st != null) {
+      st.open(note: n);
+    } else {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => NoteEditorPage(controller: c, notes: c.data.visible('note'), old: n)));
+    }
+  }
+
+  void editList(Json? l) {
+    final st = shopping.currentState;
+    if (st != null) {
+      st.open(list: l);
+    } else {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => PurchaseListPage(controller: c, old: l)));
+    }
+  }
+
+  void createRecord() {
+    if (tab == 1) {
+      editNote(null);
+    } else if (tab == 2) {
+      editList(null);
+    } else {
+      edit();
+    }
+  }
+
+  Widget _emptyPane(String text) => Container(color: Theme.of(context).colorScheme.surface, child: Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(text, textAlign: TextAlign.center))));
+
+  Widget _statusBar() {
+    final tasks = c.data.visible('task');
+    final now = DateTime.now();
+    bool isToday(String? iso) {
+      if (iso == null) return false;
+      final d = DateTime.parse(iso).toLocal();
+      return d.year == now.year && d.month == now.month && d.day == now.day;
+    }
+    final total = tasks.length + c.data.visible('note').length + c.data.visible('purchase_list').length;
+    final work = tasks.where((t) => t['done'] != true).length;
+    final todayCount = tasks.where((t) => isToday(t['due'] as String?)).length;
+    final doneToday = tasks.where((t) => t['done'] == true && isToday(t['finishedAt'] as String?)).length;
+    return Container(
+      color: Theme.of(context).colorScheme.surfaceContainer,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        SizedBox(height: 2, child: c.syncing ? const LinearProgressIndicator(minHeight: 2) : const SizedBox.shrink()),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          child: Row(children: [
+            if (c.syncing) ...[
+              const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2)),
+              const SizedBox(width: 8),
+              Expanded(child: Text(c.syncProgress ?? 'Синхронизация…', style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis)),
+            ] else
+              Expanded(child: Text('Записей: $total • Активных: $work • На сегодня: $todayCount • Сделано сегодня: $doneToday', style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis)),
+            Text('v$appVersion', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+          ]),
         ),
-      );
+      ]),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -414,155 +427,54 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
     final scope = selected.isEmpty ? null : tree.subtree(selected);
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final visible =
-        c.data.visible('task').where((t) {
-          if (scope != null && !scope.contains(t['projectId'])) return false;
-          if (personId.isNotEmpty &&
-              !((t['people'] as List?) ?? const []).contains(personId)) {
-            return false;
-          }
-          final ids = searchIds;
-          if (ids != null && !ids.contains(t['id'])) return false;
-          final due = t['due'] == null
-              ? null
-              : DateTime.parse(t['due']).toLocal();
-          switch (filter) {
-            case 'Активные':
-              return t['done'] != true;
-            case 'Сегодня':
-              return t['done'] != true &&
-                  due != null &&
-                  !due.isBefore(today) &&
-                  due.isBefore(DateTime(now.year, now.month, now.day + 1));
-            case 'Ближайшие':
-              return t['done'] != true &&
-                  due != null &&
-                  !due.isBefore(today) &&
-                  due.isBefore(DateTime(now.year, now.month, now.day + 8));
-            case 'Просроченные':
-              return t['done'] != true && due != null && due.isBefore(now);
-            case 'Важные':
-              return t['done'] != true && t['priority'] == 2;
-            case 'Выполненные':
-              return t['done'] == true;
-            default:
-              return true;
-          }
-        }).toList()..sort((a, b) {
-          final done = (a['done'] == true ? 1 : 0).compareTo(
-            b['done'] == true ? 1 : 0,
-          );
-          if (done != 0) return done;
-          final ad = a['due'] == null
-              ? DateTime(9999)
-              : DateTime.parse(a['due']);
-          final bd = b['due'] == null
-              ? DateTime(9999)
-              : DateTime.parse(b['due']);
-          return ad.compareTo(bd);
-        });
+    final visible = c.data.visible('task').where((t) {
+      if (scope != null && !scope.contains(t['projectId'])) return false;
+      if (personId.isNotEmpty && !((t['people'] as List?) ?? const []).contains(personId)) return false;
+      final ids = searchIds;
+      if (ids != null && !ids.contains(t['id'])) return false;
+      final due = t['due'] == null ? null : DateTime.parse(t['due']).toLocal();
+      switch (filter) {
+        case 'Активные': return t['done'] != true;
+        case 'Сегодня': return t['done'] != true && due != null && !due.isBefore(today) && due.isBefore(DateTime(now.year, now.month, now.day + 1));
+        case 'Ближайшие': return t['done'] != true && due != null && !due.isBefore(today) && due.isBefore(DateTime(now.year, now.month, now.day + 8));
+        case 'Просроченные': return t['done'] != true && due != null && due.isBefore(now);
+        case 'Важные': return t['done'] != true && t['priority'] == 2;
+        case 'Выполненные': return t['done'] == true;
+        default: return true;
+      }
+    }).toList()..sort((a, b) {
+      final done = (a['done'] == true ? 1 : 0).compareTo(b['done'] == true ? 1 : 0);
+      if (done != 0) return done;
+      final ad = a['due'] == null ? DateTime(9999) : DateTime.parse(a['due']);
+      final bd = b['due'] == null ? DateTime(9999) : DateTime.parse(b['due']);
+      return ad.compareTo(bd);
+    });
     return Scaffold(
-      drawer: Drawer(child: ProjectsSidebar(c: c, tab: tab, onTab: (v) => setState(() => tab = v), onCreateRecord: createRecord, selectedId: readId, onSelect: (id) => setState(() => readId = id), onApplyView: applySavedView, onDeleteView: deleteSavedView, project: projectId, filter: filter, personId: personId, onPerson: (v) => setState(() => personId = v), onCreateProject: project, onProjectMenu: projectMenu, onProject: (v) { setState(() => projectId = v); Navigator.pop(context); }, onFilter: (v) { setState(() => filter = v); Navigator.pop(context); })),
+      drawer: Drawer(child: ProjectsSidebar(c: c, tab: tab, onTab: (v) => setState(() => tab = v), onCreateRecord: createRecord, selectedId: tab == 1 ? readNoteId : tab == 2 ? readListId : readId, onSelect: (id) => setState(() { if (tab == 1) readNoteId = id; else if (tab == 2) readListId = id; else readId = id; }), project: projectId, filter: filter, personId: personId, onPerson: (v) => setState(() => personId = v), onCreateProject: project, onProjectMenu: projectMenu, onApplyView: applySavedView, onDeleteView: deleteSavedView, onProject: (v) { setState(() => projectId = v); Navigator.pop(context); }, onFilter: (v) { setState(() => filter = v); Navigator.pop(context); })),
       appBar: AppBar(
-        title: Text(
-          tab == 2
-              ? 'Покупки'
-              : tab == 1
-              ? 'База знаний'
-              : MediaQuery.sizeOf(context).width < 430
-              ? 'Проекты'
-              : 'Мои проекты',
-        ),
+        title: Text(tab == 2 ? 'Покупки' : tab == 1 ? 'База знаний' : MediaQuery.sizeOf(context).width < 430 ? 'Проекты' : 'Мои проекты'),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(40),
           child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
             for (final e in [(0, 'Задачи'), (1, 'База знаний'), (2, 'Покупки')])
-              Expanded(
-                child: TextButton(
+              Expanded(child: TextButton(
                 onPressed: () => setState(() => tab = e.$1),
-                style: TextButton.styleFrom(
-                  foregroundColor: tab == e.$1
-                      ? Theme.of(context).colorScheme.primary
-                      : Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
+                style: TextButton.styleFrom(foregroundColor: tab == e.$1 ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant),
                 child: Text(e.$2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
-              ),
-              ),
+              )),
           ]),
         ),
         actions: [
-          TextButton(
-            onPressed: c.busy || !c.ready ? null : createRecord,
-            child: Text(tab == 0 ? 'Задача' : tab == 1 ? 'Запись' : 'Список'),
-          ),
+          TextButton(onPressed: c.busy || !c.ready ? null : createRecord, child: Text(tab == 0 ? 'Задача' : tab == 1 ? 'Запись' : 'Список')),
           IconButton(
-            tooltip: c.syncing
-                ? (c.syncProgress ?? 'Синхронизация…')
-                : c.syncError != null
-                ? 'Ошибка синхронизации: ${c.syncError}'
-                : c.provider == 'none'
-                ? 'Облако не подключено'
-                : 'Синхронизировать сейчас',
+            tooltip: c.syncing ? (c.syncProgress ?? 'Синхронизация…') : c.syncError != null ? 'Ошибка синхронизации: ${c.syncError}' : c.provider == 'none' ? 'Облако не подключено' : 'Синхронизировать сейчас',
             onPressed: c.syncing || !c.ready ? null : sync,
-            icon: c.syncing
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Icon(
-                    c.provider == 'none'
-                        ? Icons.cloud_off_outlined
-                        : c.syncError != null
-                        ? Icons.sync_problem
-                        : Icons.cloud_done_outlined,
-                    color: c.syncError != null
-                        ? Theme.of(context).colorScheme.error
-                        : null,
-                  ),
+            icon: c.syncing ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Icon(c.provider == 'none' ? Icons.cloud_off_outlined : c.syncError != null ? Icons.sync_problem : Icons.cloud_done_outlined, color: c.syncError != null ? Theme.of(context).colorScheme.error : null),
           ),
-          if (!narrow)
-          IconButton(
-            tooltip: 'Календарь занятости',
-            onPressed: !c.ready
-                ? null
-                : () => showDialog<void>(
-                    context: context,
-                    builder: (_) => CalendarDialog(
-                      controller: c,
-                      onOpen: (t) async {
-                        final fresh = c.data
-                            .visible('task')
-                            .where((x) => x['id'] == t['id'])
-                            .firstOrNull;
-                        if (fresh != null) await edit(fresh);
-                      },
-                    ),
-                  ),
-            icon: const Icon(Icons.calendar_month_outlined),
-          ),
-          if (!narrow)
-          IconButton(
-            tooltip: 'Планирование',
-            onPressed: !c.ready ? null : planning,
-            icon: const Icon(Icons.view_timeline_outlined),
-          ),
-          IconButton(
-            tooltip: tab == 0 ? 'Новая задача' : tab == 1 ? 'Новая запись' : 'Новый список',
-            onPressed: c.busy || !c.ready ? null : createRecord,
-            icon: const Icon(Icons.add),
-          ),
-          if (!narrow)
-          IconButton(
-            tooltip: 'Настройки',
-            onPressed: c.busy || !c.ready ? null : settings,
-            icon: const Icon(Icons.settings_outlined),
-          ),
-          if (!narrow)
-          IconButton(
-            tooltip: 'Новое в 1.4',
-            onPressed: !c.ready ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => FeaturesPage(controller: c))),            icon: const Icon(Icons.auto_awesome),
-          ),
+          IconButton(tooltip: 'Календарь занятости', onPressed: !c.ready ? null : () => showDialog<void>(context: context, builder: (_) => CalendarDialog(controller: c, onOpen: (t) async { final fresh = c.data.visible('task').where((x) => x['id'] == t['id']).firstOrNull; if (fresh != null) await edit(fresh); })), icon: const Icon(Icons.calendar_month_outlined)),
+          IconButton(tooltip: 'Планирование', onPressed: !c.ready ? null : planning, icon: const Icon(Icons.view_timeline_outlined)),
+          if (!narrow) IconButton(tooltip: 'Настройки', onPressed: c.busy || !c.ready ? null : settings, icon: const Icon(Icons.settings_outlined)),
+          if (!narrow) IconButton(tooltip: 'Новое в 1.4', onPressed: !c.ready ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => FeaturesPage(controller: c))), icon: const Icon(Icons.auto_awesome)),
           PopupMenuButton<String>(
             tooltip: 'Ещё',
             enabled: c.ready,
@@ -621,392 +533,116 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
         ],
       ),
       body: c.fatal != null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: SelectableText(c.fatal!),
-              ),
-            )
+          ? Center(child: Padding(padding: const EdgeInsets.all(24), child: SelectableText(c.fatal!)))
           : !c.ready
           ? const Center(child: CircularProgressIndicator())
           : LayoutBuilder(builder: (context, cons) {
               final wide = cons.maxWidth >= 1000;
-              final content = tab == 2
-                  ? ShoppingView(key: shopping, controller: c)
-                  : tab == 1
-                      ? KnowledgeView(key: knowledge, controller: c)
-                      : null;
-              if (content != null) {
-                if (!wide) return content;
-                final notes = c.data.visible('note');
-                final lists = c.data.visible('purchase_list');
-                final noteId = readNoteId.isNotEmpty ? readNoteId : (notes.isEmpty ? '' : notes.first['id'] as String);
-                final listId = readListId.isNotEmpty ? readListId : (lists.isEmpty ? '' : lists.first['id'] as String);
-                final readNote = notes.where((n) => n['id'] == noteId).toList();
-                final readList = lists.where((l) => l['id'] == listId).toList();
-                return Row(children: [
-                  UiRail(tab: tab, onTab: (v) => setState(() => tab = v), onThemes: settings),
-                  SizedBox(width: 250, child: ProjectsSidebar(c: c, tab: tab, onTab: (v) => setState(() => tab = v), onCreateRecord: createRecord, selectedId: tab == 1 ? noteId : listId, onSelect: (id) => setState(() { if (tab == 1) readNoteId = id; else readListId = id; }), project: projectId, filter: filter, personId: personId, onPerson: (v) => setState(() => personId = v), onCreateProject: project, onProjectMenu: projectMenu, onApplyView: applySavedView, onDeleteView: deleteSavedView, onProject: (v) => setState(() => projectId = v), onFilter: (v) => setState(() => filter = v))),
-                  Expanded(child: content),
-                  if (tab == 1 && readNote.isNotEmpty)
-                    SizedBox(width: 420, child: NoteReadPane(c: c, note: readNote.first, onClose: () => setState(() => readNoteId = ''))),
-                  if (tab == 2 && readList.isNotEmpty)
-                    SizedBox(width: 420, child: ListReadPane(c: c, list: readList.first, onClose: () => setState(() => readListId = ''))),
-                  if (tab == 1 && readNote.isEmpty)
-                    SizedBox(width: 420, child: Container(color: Theme.of(context).colorScheme.surface, child: const Center(child: Text('Записей нет — создайте первую кнопкой «+»')))),
-                  if (tab == 2 && readList.isEmpty)
-                    SizedBox(width: 420, child: Container(color: Theme.of(context).colorScheme.surface, child: const Center(child: Text('Списков нет — создайте первый кнопкой «+»')))),
-                ]);
-              }
-              final list = Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1100),
-                child: Column(
-                  children: [
-                    if (c.busy) const LinearProgressIndicator(),
-                    if (c.warning != null)
-                      _notice(c.warning!, Icons.notifications_off_outlined),
-                    if (c.message != null)
-                      _notice(c.message!, Icons.info_outline),
-                    if (c.syncError != null && !c.syncing)
-                      _notice(
-                        'Автосинхронизация: ${c.syncError}',
-                        Icons.sync_problem,
-                      ),
-                    if (c.mailError != null && !c.checkingMail)
-                      _notice(
-                        'Почта: ${c.mailError}',
-                        Icons.mail_lock_outlined,
-                      ),
-                    if (c.inboxTasks.isNotEmpty)
-                      Card(
-                        margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                        color: Theme.of(context).colorScheme.primaryContainer,
-                        child: ListTile(
-                          leading: const Icon(Icons.move_to_inbox),
-                          title: Text(
-                            'Из почты: ${c.inboxTasks.length} — выберите проект и сроки',
-                          ),
-                          trailing: FilledButton(
-                            onPressed: c.busy ? null : triage,
-                            child: const Text('Разобрать'),
-                          ),
-                        ),
-                      ),
-                    if (c.data.conflicts.isNotEmpty)
-                      ListTile(
-                        leading: const Icon(Icons.warning_amber),
-                        title: Text('Конфликтов: ${c.data.conflicts.length}'),
-                        subtitle: const Text(
-                          'Правки сохранены. Выберите нужные версии.',
-                        ),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: c.busy
-                            ? null
-                            : () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => ConflictsPage(controller: c),
-                                ),
-                              ),
-                      ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: SearchPanel(
-                        index: SearchIndex.build(c.data.visible('task') + c.data.visible('note')),
-                        store: SavedSearchStore(c.prefs),
-                        onResults: (r) => setState(() => searchIds = r.map((e) => e['id'] as String).toSet()),
-                      ),
-                    ),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.all(8),
-                      child: Row(
-                        children: [
-                          for (final f in [
-                            'Все',
-                            'Активные',
-                            'Сегодня',
-                            'Ближайшие',
-                            'Просроченные',
-                            'Выполненные',
-                          ])
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                              ),
-                              child: ChoiceChip(
-                                label: Text(f),
-                                selected: filter == f,
-                                onSelected: (_) => setState(() => filter = f),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    Expanded(
-                      child: visible.isEmpty
-                          ? const Center(
-                              child: Text(
-                                'Задач нет. Создайте проект и добавьте задачу.',
-                              ),
-                            )
-                          : ListView.builder(
-                              padding: const EdgeInsets.only(bottom: 90),
-                              itemCount: visible.length,
-                              itemBuilder: (_, index) {
-                                final t = visible[index];
-                                final conflict = c.data.conflicted(
-                                  'task',
-                                  t['id'],
-                                );
-                                final overdue =
-                                    t['done'] != true &&
-                                    t['due'] != null &&
-                                    DateTime.parse(t['due']).isBefore(now);
-                                final checklist = t['checklist'] as List;
-                                final pname = t['inbox'] == true
-                                    ? 'Из почты — выберите проект'
-                                    : tree.byId.containsKey(t['projectId'])
-                                    ? tree.path(t['projectId'])
-                                    : 'Проект недоступен (проверьте конфликты)';
-                                final attachments =
-                                    (t['attachments'] as List?) ?? const [];
-                                return Card(
-                                  margin: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 4,
-                                  ),
-                                  clipBehavior: Clip.antiAlias,
-                                  child: ColorStripe(
-                                    colorKey: t['color'],
-                                    child: Column(
-                                      children: [
-                                        ListTile(
-                                          leading: Checkbox(
-                                            value: t['done'],
-                                            onChanged: c.busy || conflict
-                                                ? null
-                                                : (_) => c.complete(t),
-                                          ),
-                                          title: Text(
-                                            t['title'],
-                                            style: TextStyle(
-                                              decoration: t['done'] == true
-                                                  ? TextDecoration.lineThrough
-                                                  : null,
-                                            ),
-                                          ),
-                                          subtitle: Text(
-                                            [
-                                              '$pname${t['priority'] == 2 ? ' • Высокий приоритет' : ''}',
-                                              if (t['due'] != null)
-                                                'Срок: ${dateLabel(t['due'])}',
-                                              if (t['reminder'] != null)
-                                                'Напомнить: ${dateLabel(t['reminder'])}',
-                                              if (t['repeat'] != 'none')
-                                                repeatNames[t['repeat']]!,
-                                              if (t['notes'].isNotEmpty)
-                                                t['notes'],
-                                              if (checklist.isNotEmpty)
-                                                'Чек-лист: ${checklist.where((x) => x['done'] == true).length}/${checklist.length}',
-                                              if (attachments.isNotEmpty)
-                                                'Вложений: ${attachments.length}',
-                                              if (dueMoves(t) > 0)
-                                                'Срок переносился: ${dueMoves(t)}',
-                                              'Оценка: ${estimateLabel(estimateOf(t))}',
-                                              if (involvedNames(
-                                                c.data,
-                                                t,
-                                              ).isNotEmpty)
-                                                'Задействованы: ${involvedNames(c.data, t, short: true).join(', ')}',
-                                              if (t['waiting'] == true)
-                                                'Жду ответа: ${t['waitingFor'] ?? '—'}',
-                                              if (t['mit'] == true) '★ Главная задача дня',
-                                              if (workLabel(t) != null)
-                                                workLabel(t)!,
-                                              if (!onTimeline(t))
-                                                'Не на временной шкале',
-                                              if (conflict)
-                                                'Конфликт: редактирование временно заблокировано',
-                                            ].join('\n'),
-                                            style: TextStyle(
-                                              color: overdue
-                                                  ? Theme.of(
-                                                      context,
-                                                    ).colorScheme.error
-                                                  : null,
-                                            ),
-                                          ),
-                                          isThreeLine: true,
-                                          onTap: c.busy || conflict
-                                              ? null
-                                              : () {
-                                                  if (MediaQuery.sizeOf(context).width >= 1000) {
-                                                    setState(() => readId = t['id']);
-                                                  } else {
-                                                    edit(t);
-                                                  }
-                                                },
-                                          trailing: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              if (t['startedAt'] == null &&
-                                                  t['done'] != true)
-                                                IconButton(
-                                                  tooltip: 'Начать выполнение',
-                                                  onPressed: c.busy || conflict
-                                                      ? null
-                                                      : () => c.start(t),
-                                                  icon: const Icon(
-                                                    Icons.play_circle_outline,
-                                                  ),
-                                                ),
-                                              IconButton(
-                                                tooltip: 'Фокус-таймер',
-                                                onPressed: c.busy || conflict
-                                                    ? null
-                                                    : () => Navigator.push(context, MaterialPageRoute(builder: (_) => FocusTimerPage(controller: c, task: t))),
-                                                icon: const Icon(Icons.timer_outlined),
-                                              ),
-                                              IconButton(
-                                                tooltip: 'Удалить задачу',
-                                                onPressed: c.busy || conflict
-                                                    ? null
-                                                    : () async {
-                                                        if (await confirm(
-                                                          context,
-                                                          'Удалить задачу?',
-                                                          t['title'],
-                                                          action: 'Удалить',
-                                                        )) {
-                                                          await c.save(
-                                                            'task',
-                                                            t,
-                                                            deleted: true,
-                                                          );
-                                                        }
-                                                      },
-                                                icon: const Icon(
-                                                  Icons.delete_outline,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        if (checklist.isNotEmpty)
-                                          ExpansionTile(
-                                            title: const Text(
-                                              'Пункты чек-листа',
-                                            ),
-                                            children: [
-                                              for (final item in checklist)
-                                                CheckboxListTile(
-                                                  tileColor: rowTint(
-                                                    context,
-                                                    item['color'],
-                                                  ),
-                                                  secondary:
-                                                      rowColor(item['color']) ==
-                                                          null
-                                                      ? null
-                                                      : Icon(
-                                                          Icons.circle,
-                                                          size: 12,
-                                                          color: rowColor(
-                                                            item['color'],
-                                                          ),
-                                                        ),
-                                                  title: Text(item['text']),
-                                                  value: item['done'],
-                                                  onChanged:
-                                                      c.busy ||
-                                                          conflict ||
-                                                          t['done'] == true
-                                                      ? null
-                                                      : (v) {
-                                                          final updated = clone(
-                                                            t,
-                                                          );
-                                                          for (final x
-                                                              in updated['checklist']) {
-                                                            if (x['id'] ==
-                                                                item['id']) {
-                                                              x['done'] = v;
-                                                            }
-                                                          }
-                                                          c.save(
-                                                            'task',
-                                                            updated,
-                                                          );
-                                                        },
-                                                ),
-                                            ],
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-              if (!wide) return list;
+              final notesAll = c.data.visible('note');
+              final listsAll = c.data.visible('purchase_list');
+              final noteId = readNoteId.isNotEmpty ? readNoteId : (notesAll.isEmpty ? '' : notesAll.first['id'] as String);
+              final listId = readListId.isNotEmpty ? readListId : (listsAll.isEmpty ? '' : listsAll.first['id'] as String);
+              final readNote = notesAll.where((n) => n['id'] == noteId).toList();
+              final readList = listsAll.where((l) => l['id'] == listId).toList();
               final readTask = c.data.visible('task').where((t) => t['id'] == readId).toList();
+              Widget center;
+              if (tab == 1) {
+                center = wide
+                    ? NotesColumn(c: c, selectedId: noteId, onSelect: (id) => setState(() => readNoteId = id), onEdit: editNote)
+                    : KnowledgeView(key: knowledge, controller: c);
+              } else if (tab == 2) {
+                center = wide
+                    ? ListsColumn(c: c, selectedId: listId, onSelect: (id) => setState(() => readListId = id), onEdit: editList)
+                    : ShoppingView(key: shopping, controller: c);
+              } else {
+                center = Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1100), child: Column(children: [
+                  if (c.busy) const LinearProgressIndicator(),
+                  if (c.warning != null) _notice(c.warning!, Icons.notifications_off_outlined),
+                  if (c.message != null) _notice(c.message!, Icons.info_outline),
+                  if (c.syncError != null && !c.syncing) _notice('Автосинхронизация: ${c.syncError}', Icons.sync_problem),
+                  if (c.mailError != null && !c.checkingMail) _notice('Почта: ${c.mailError}', Icons.mail_lock_outlined),
+                  if (c.inboxTasks.isNotEmpty)
+                    Card(margin: const EdgeInsets.fromLTRB(12, 8, 12, 0), color: Theme.of(context).colorScheme.primaryContainer, child: ListTile(leading: const Icon(Icons.move_to_inbox), title: Text('Из почты: ${c.inboxTasks.length} — выберите проект и сроки'), trailing: FilledButton(onPressed: c.busy ? null : triage, child: const Text('Разобрать')))),
+                  if (c.data.conflicts.isNotEmpty)
+                    ListTile(leading: const Icon(Icons.warning_amber), title: Text('Конфликтов: ${c.data.conflicts.length}'), subtitle: const Text('Правки сохранены. Выберите нужные версии.'), trailing: const Icon(Icons.chevron_right), onTap: c.busy ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => ConflictsPage(controller: c)))),
+                  ProjectFilterBar(c: c, project: selected, onChanged: (v) => setState(() => projectId = v)),
+                  Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: SearchPanel(index: SearchIndex.build(c.data.visible('task') + c.data.visible('note')), store: SavedSearchStore(c.prefs), onResults: (r) => setState(() => searchIds = r.map((e) => e['id'] as String).toSet()))),
+                  SingleChildScrollView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.all(8), child: Row(children: [
+                    for (final f in ['Все', 'Активные', 'Сегодня', 'Ближайшие', 'Просроченные', 'Выполненные'])
+                      Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: ChoiceChip(label: Text(f), selected: filter == f, onSelected: (_) => setState(() => filter = f))),
+                  ])),
+                  Expanded(child: visible.isEmpty
+                      ? const Center(child: Text('Задач нет. Создайте проект и добавьте задачу.'))
+                      : ListView.builder(
+                          padding: const EdgeInsets.only(bottom: 24),
+                          itemCount: visible.length,
+                          itemBuilder: (_, index) {
+                            final t = visible[index];
+                            final conflict = c.data.conflicted('task', t['id']);
+                            final overdue = t['done'] != true && t['due'] != null && DateTime.parse(t['due']).isBefore(now);
+                            final checklist = t['checklist'] as List;
+                            final pname = t['inbox'] == true ? 'Из почты — выберите проект' : tree.byId.containsKey(t['projectId']) ? tree.path(t['projectId']) : 'Проект недоступен (проверьте конфликты)';
+                            final attachments = (t['attachments'] as List?) ?? const [];
+                            return Card(margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4), clipBehavior: Clip.antiAlias, child: ColorStripe(colorKey: t['color'], child: Column(children: [
+                              ListTile(
+                                leading: Checkbox(value: t['done'], onChanged: c.busy || conflict ? null : (_) => c.complete(t)),
+                                title: Text(t['title'], style: TextStyle(decoration: t['done'] == true ? TextDecoration.lineThrough : null)),
+                                subtitle: Text([
+                                  '$pname${t['priority'] == 2 ? ' • Высокий приоритет' : ''}',
+                                  if (t['due'] != null) 'Срок: ${dateLabel(t['due'])}',
+                                  if (t['reminder'] != null) 'Напомнить: ${dateLabel(t['reminder'])}',
+                                  if (t['repeat'] != 'none') repeatNames[t['repeat']]!,
+                                  if (t['notes'].isNotEmpty) t['notes'],
+                                  if (checklist.isNotEmpty) 'Чек-лист: ${checklist.where((x) => x['done'] == true).length}/${checklist.length}',
+                                  if (attachments.isNotEmpty) 'Вложений: ${attachments.length}',
+                                  if (dueMoves(t) > 0) 'Срок переносился: ${dueMoves(t)}',
+                                  'Оценка: ${estimateLabel(estimateOf(t))}',
+                                  if (involvedNames(c.data, t).isNotEmpty) 'Задействованы: ${involvedNames(c.data, t, short: true).join(', ')}',
+                                  if (t['waiting'] == true) 'Жду ответа: ${t['waitingFor'] ?? '—'}',
+                                  if (t['mit'] == true) '★ Главная задача дня',
+                                  if (workLabel(t) != null) workLabel(t)!,
+                                  if (!onTimeline(t)) 'Не на временной шкале',
+                                  if (conflict) 'Конфликт: редактирование временно заблокировано',
+                                ].join('
+'), style: TextStyle(color: overdue ? Theme.of(context).colorScheme.error : null)),
+                                isThreeLine: true,
+                                onTap: c.busy || conflict ? null : () { if (wide) { setState(() => readId = t['id']); } else { edit(t); } },
+                                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                                  if (t['startedAt'] == null && t['done'] != true) IconButton(tooltip: 'Начать выполнение', onPressed: c.busy || conflict ? null : () => c.start(t), icon: const Icon(Icons.play_circle_outline)),
+                                  IconButton(tooltip: 'Фокус-таймер', onPressed: c.busy || conflict ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => FocusTimerPage(controller: c, task: t))), icon: const Icon(Icons.timer_outlined)),
+                                  IconButton(tooltip: 'Удалить задачу', onPressed: c.busy || conflict ? null : () async { if (await confirm(context, 'Удалить задачу?', t['title'], action: 'Удалить')) { await c.save('task', t, deleted: true); } }, icon: const Icon(Icons.delete_outline)),
+                                ]),
+                              ),
+                              if (checklist.isNotEmpty)
+                                ExpansionTile(title: const Text('Пункты чек-листа'), children: [
+                                  for (final item in checklist)
+                                    CheckboxListTile(
+                                      tileColor: rowTint(context, item['color']),
+                                      secondary: rowColor(item['color']) == null ? null : Icon(Icons.circle, size: 12, color: rowColor(item['color'])),
+                                      title: Text(item['text']),
+                                      value: item['done'],
+                                      onChanged: c.busy || conflict || t['done'] == true ? null : (v) { final updated = clone(t); for (final x in updated['checklist']) { if (x['id'] == item['id']) x['done'] = v; } c.save('task', updated); },
+                                    ),
+                                ]),
+                            ])));
+                          },
+                        )),
+                ])));
+              }
+              if (!wide) return center;
               return Row(children: [
                 UiRail(tab: tab, onTab: (v) => setState(() => tab = v), onThemes: settings),
-                SizedBox(width: 250, child: ProjectsSidebar(c: c, tab: tab, onTab: (v) => setState(() => tab = v), onCreateRecord: createRecord, selectedId: readId, onSelect: (id) => setState(() => readId = id), onApplyView: applySavedView, onDeleteView: deleteSavedView, project: projectId, filter: filter, personId: personId, onPerson: (v) => setState(() => personId = v), onCreateProject: project, onProjectMenu: projectMenu, onProject: (v) => setState(() => projectId = v), onFilter: (v) => setState(() => filter = v))),
-                Expanded(child: list),
-                if (readTask.isNotEmpty)
+                SizedBox(width: 250, child: ProjectsSidebar(c: c, tab: tab, onTab: (v) => setState(() => tab = v), onCreateRecord: createRecord, selectedId: tab == 1 ? noteId : tab == 2 ? listId : readId, onSelect: (id) => setState(() { if (tab == 1) readNoteId = id; else if (tab == 2) readListId = id; else readId = id; }), project: projectId, filter: filter, personId: personId, onPerson: (v) => setState(() => personId = v), onCreateProject: project, onProjectMenu: projectMenu, onApplyView: applySavedView, onDeleteView: deleteSavedView, onProject: (v) => setState(() => projectId = v), onFilter: (v) => setState(() => filter = v))),
+                Expanded(child: center),
+                if (tab == 0 && readTask.isNotEmpty)
                   SizedBox(width: 420, child: TaskReadPane(c: c, task: readTask.first, onEdit: () => edit(readTask.first), onClose: () => setState(() => readId = ''))),
+                if (tab == 1)
+                  SizedBox(width: 420, child: readNote.isNotEmpty ? NoteReadPane(c: c, note: readNote.first, onEdit: () => editNote(readNote.first), onClose: () => setState(() => readNoteId = '')) : _emptyPane('Записей нет — создайте первой кнопкой «Запись»')),
+                if (tab == 2)
+                  SizedBox(width: 420, child: readList.isNotEmpty ? ListReadPane(c: c, list: readList.first, onClose: () => setState(() => readListId = '')) : _emptyPane('Списков нет — создайте первый кнопкой «Список»')),
               ]);
             }),
       bottomNavigationBar: _statusBar(),
-    );
-  }
-
-  void createRecord() {
-    if (tab == 1) {
-      knowledge.currentState?.open();
-    } else if (tab == 2) {
-      shopping.currentState?.open();
-    } else {
-      edit();
-    }
-  }
-
-  Widget _statusBar() {
-    final tasks = c.data.visible('task');
-    final now = DateTime.now();
-    bool isToday(String? iso) {
-      if (iso == null) return false;
-      final d = DateTime.parse(iso).toLocal();
-      return d.year == now.year && d.month == now.month && d.day == now.day;
-    }
-    final total = tasks.length + c.data.visible('note').length + c.data.visible('purchase_list').length;
-    final work = tasks.where((t) => t['done'] != true).length;
-    final todayCount = tasks.where((t) => isToday(t['due'] as String?)).length;
-    final doneToday = tasks.where((t) => t['done'] == true && isToday(t['finishedAt'] as String?)).length;
-    return Container(
-      color: Theme.of(context).colorScheme.surfaceContainer,
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        SizedBox(height: 2, child: c.syncing ? const LinearProgressIndicator(minHeight: 2) : const SizedBox.shrink()),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-          child: Row(children: [
-            if (c.syncing) ...[
-              const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2)),
-              const SizedBox(width: 8),
-              Expanded(child: Text(c.syncProgress ?? 'Синхронизация…', style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis)),
-            ] else
-              Expanded(child: Text('Записей: $total • Активных: $work • На сегодня: $todayCount • Сделано сегодня: $doneToday', style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis)),
-            Text('v$appVersion', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-          ]),
-        ),
-      ]),
     );
   }
 
@@ -1014,15 +650,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
     width: double.infinity,
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
     color: Theme.of(context).colorScheme.surfaceContainerHighest,
-    child: Row(
-      children: [
-        Icon(icon, size: 20),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(text, maxLines: 4, overflow: TextOverflow.ellipsis),
-        ),
-      ],
-    ),
+    child: Row(children: [Icon(icon, size: 20), const SizedBox(width: 8), Expanded(child: Text(text, maxLines: 4, overflow: TextOverflow.ellipsis))]),
   );
 }
 
