@@ -1,5 +1,8 @@
 name: Integration tests
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
 jobs:
   windows:
     runs-on: windows-latest
