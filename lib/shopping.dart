@@ -892,7 +892,8 @@ class ShoppingCatalogPage extends StatelessWidget {
 class ShoppingView extends StatefulWidget {
   final AppController controller;
   final DateTime? now;
-  const ShoppingView({super.key, required this.controller, this.now});
+  final void Function(Json)? onPreview;
+  const ShoppingView({super.key, required this.controller, this.now, this.onPreview});
   @override
   State<ShoppingView> createState() => ShoppingViewState();
 }
@@ -1032,15 +1033,17 @@ class ShoppingViewState extends State<ShoppingView> {
                             ? 'Конфликт версий — разрешите в настройках'
                             : 'Куплено $got из ${items.length}',
                       ),
-                      onTap: () => setState(() {
-                        if (isCollapsed) {
-                          collapsed.remove(key);
-                          collapsed.add('open-$key');
-                        } else {
-                          collapsed.add(key);
-                          collapsed.remove('open-$key');
-                        }
-                      }),
+                      onTap: widget.onPreview != null
+                          ? () => widget.onPreview!(l)
+                          : () => setState(() {
+                              if (isCollapsed) {
+                                collapsed.remove(key);
+                                collapsed.add('open-$key');
+                              } else {
+                                collapsed.add(key);
+                                collapsed.remove('open-$key');
+                              }
+                            }),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -1051,6 +1054,7 @@ class ShoppingViewState extends State<ShoppingView> {
                                 : () => open(list: l),
                             icon: const Icon(Icons.edit_outlined),
                           ),
+                          if (widget.onPreview == null)
                           Icon(
                             isCollapsed ? Icons.expand_more : Icons.expand_less,
                           ),

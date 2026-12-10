@@ -11,7 +11,8 @@ import 'rich_text.dart';
 /// attachments (voice, photo, video, drawings, any files).
 class KnowledgeView extends StatefulWidget {
   final AppController controller;
-  const KnowledgeView({super.key, required this.controller});
+  final void Function(Json)? onPreview;
+  const KnowledgeView({super.key, required this.controller, this.onPreview});
   @override
   State<KnowledgeView> createState() => KnowledgeViewState();
 }
@@ -221,7 +222,9 @@ class KnowledgeViewState extends State<KnowledgeView> {
                           ),
                           onTap: c.busy || conflicted
                               ? null
-                              : () => open(note: n),
+                              : (widget.onPreview != null
+                                  ? () => widget.onPreview!(n)
+                                  : () => open(note: n)),
                           trailing: PopupMenuButton<String>(
                             tooltip: 'Действия',
                             enabled: !c.busy && !conflicted,

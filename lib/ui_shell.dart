@@ -329,7 +329,8 @@ class NoteReadPane extends StatelessWidget {
   final AppController c;
   final Json note;
   final VoidCallback onClose;
-  const NoteReadPane({super.key, required this.c, required this.note, required this.onClose});
+  final VoidCallback? onEdit;
+  const NoteReadPane({super.key, required this.c, required this.note, required this.onClose, this.onEdit});
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -342,6 +343,7 @@ class NoteReadPane extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(12, 10, 6, 6),
           child: Row(children: [
             Expanded(child: Text(note['title'] as String, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
+            if (onEdit != null) IconButton(tooltip: 'Изменить', onPressed: onEdit, icon: const Icon(Icons.edit_outlined)),
             IconButton(tooltip: 'Закрыть', onPressed: onClose, icon: const Icon(Icons.close)),
           ]),
         ),
