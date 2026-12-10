@@ -253,8 +253,8 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
     final ids = tree.subtree(p['id']);
     final tasks = c.data.visible('task').where((t) => ids.contains(t['projectId'])).length;
     final path = tree.path(p['id']);
-    final msg = "«$path»
-Подпроектов: ${ids.length - 1}, задач: $tasks. Всё это будет удалено на всех устройствах после синхронизации. Перед удалением сохраняется автоматическая копия.";
+    final nl = String.fromCharCode(10);
+    final msg = '«$path»' + nl + 'Подпроектов: ${ids.length - 1}, задач: $tasks. Всё это будет удалено на всех устройствах после синхронизации. Перед удалением сохраняется автоматическая копия.';
     final yes = await confirm(context, 'Удалить проект?', msg, action: 'Удалить');
     if (!yes) return;
     if (await c.deleteProject(p['id'])) setState(() => projectId = '');
@@ -606,8 +606,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
                                   if (workLabel(t) != null) workLabel(t)!,
                                   if (!onTimeline(t)) 'Не на временной шкале',
                                   if (conflict) 'Конфликт: редактирование временно заблокировано',
-                                ].join("
-"), style: TextStyle(color: overdue ? Theme.of(context).colorScheme.error : null)),
+                                ].join(nl), style: TextStyle(color: overdue ? Theme.of(context).colorScheme.error : null)),
                                 isThreeLine: true,
                                 onTap: c.busy || conflict ? null : () { if (wide) { setState(() => readId = t['id']); } else { edit(t); } },
                                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
