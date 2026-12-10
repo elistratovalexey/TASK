@@ -135,7 +135,7 @@ jobs:
           EOF
           printf '#!/bin/sh\nupdate-desktop-database /usr/share/applications >/dev/null 2>&1 || true\ngtk-update-icon-cache -f /usr/share/icons/hicolor >/dev/null 2>&1 || true\n' > deb/DEBIAN/postinst
           chmod 755 deb/DEBIAN/postinst
-          dpkg-deb --build deb "out/moi-proekty_${V}_amd64.deb
+          dpkg-deb --build deb "out/moi-proekty_${V}_amd64.deb"
       - uses: actions/upload-artifact@v4
         with: { name: release-linux, path: out/ }
   build-windows:
