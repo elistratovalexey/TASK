@@ -1,6 +1,6 @@
 /// Version of this build. Must match `version:` in pubspec.yaml
 /// (checked by a test).
-const appVersion = '1.5.4';
+const appVersion = '1.5.5';
 
 /// Compares "1.2.3" style versions. Returns <0, 0 or >0.
 int compareVersions(String a, String b) {
