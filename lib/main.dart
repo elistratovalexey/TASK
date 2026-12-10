@@ -514,7 +514,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
               PopupMenuItem(value: 'today_review', child: ListTile(leading: Icon(Icons.today), title: Text('Обзор дня'))),
               PopupMenuItem(value: 'kanban', child: ListTile(leading: Icon(Icons.view_kanban), title: Text('Kanban'))),
               PopupMenuItem(value: 'excel', child: ListTile(leading: Icon(Icons.table_view_outlined), title: Text('Задачи в Excel на почту'))),
-              PopupMenuItem(value: 'update', child: ListTile(leading: Icon(Icons.system_update_outlined), title: Text('Проверить обновление (облако)'))),
+              PopupMenuItem(value: 'update', child: ListTile(leading: Icon(Icons.system_update_outlined), title: Text('Проверить обновление'))),
               PopupMenuItem(value: 'github', child: ListTile(leading: Icon(Icons.system_update_outlined), title: Text('Обновление через GitHub'))),
               PopupMenuItem(value: 'habits', child: ListTile(leading: Icon(Icons.local_fire_department_outlined), title: Text('Привычки'))),
               PopupMenuItem(value: 'matrix', child: ListTile(leading: Icon(Icons.grid_view_outlined), title: Text('Матрица Эйзенхауэра'))),
