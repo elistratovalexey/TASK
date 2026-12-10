@@ -33,7 +33,7 @@ class GitHubUpdates {
       if (rr.statusCode == 200) meta = jsonDecode(rr.body) as Map<String, dynamic>;
     }
     final files = <String, Map<String, dynamic>>{};
-    for (final (key, suffix) in [('windows', '.msix'), ('android', '.apk')]) {
+    for (final (key, suffix) in [('windows', '.msix'), ('android', '.apk'), ('linux', '.deb')]) {
       final u = urlFor(suffix);
       if (u == null) continue;
       final m = (meta?['files'] as Map?)?[key] as Map?;

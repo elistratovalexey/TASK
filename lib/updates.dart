@@ -48,7 +48,11 @@ class UpdateManifest {
   bool get newer => compareVersions(version, appVersion) > 0;
 }
 
-String get platformKey => Platform.isWindows ? 'windows' : 'android';
+String get platformKey => Platform.isWindows
+    ? 'windows'
+    : Platform.isLinux
+    ? 'linux'
+    : 'android';
 
 /// Reads Identity Version="1.2.3.0" from an .msix package.
 String? msixVersion(List<int> bytes) {
