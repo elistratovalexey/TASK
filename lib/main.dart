@@ -351,6 +351,22 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
     });
   }
 
+  void projectMenu(String id) {
+    final tree = ProjectTree(c.data.visible('project'));
+    final p = tree.byId[id];
+    if (p == null) return;
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(leading: const Icon(Icons.create_new_folder_outlined), title: const Text('Добавить подпроект'), onTap: () { Navigator.pop(ctx); project(null, id); }),
+          ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('Переименовать / переместить'), onTap: () { Navigator.pop(ctx); project(p); }),
+          ListTile(leading: const Icon(Icons.delete_outline), title: const Text('Удалить с подпроектами'), onTap: () { Navigator.pop(ctx); deleteProject(p); }),
+        ]),
+      ),
+    );
+  }
+
   void _quickAdd() => showDialog(context: context, builder: (_) => QuickAddDialog(controller: c));
 
   void _palette() => showDialog(
@@ -419,7 +435,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
           return ad.compareTo(bd);
         });
     return Scaffold(
-      drawer: Drawer(child: ProjectsSidebar(c: c, project: projectId, filter: filter, onProject: (v) { setState(() => projectId = v); Navigator.pop(context); }, onFilter: (v) { setState(() => filter = v); Navigator.pop(context); })),
+      drawer: Drawer(child: ProjectsSidebar(c: c, project: projectId, filter: filter, personId: personId, onPerson: (v) => setState(() => personId = v), onCreateProject: project, onProjectMenu: projectMenu, onProject: (v) { setState(() => projectId = v); Navigator.pop(context); }, onFilter: (v) { setState(() => filter = v); Navigator.pop(context); })),
       appBar: AppBar(
         title: Text(
           tab == 2
@@ -602,51 +618,6 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
                                 ),
                               ),
                       ),
-                    Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: ProjectPicker(
-                              tree: tree,
-                              selected: selected,
-                              allowAll: true,
-                              enabled: !c.busy,
-                              onChanged: (v) => setState(() => projectId = v),
-                            ),
-                          ),                          IconButton(
-                            tooltip: 'Создать проект',
-                            onPressed: c.busy ? null : project,
-                            icon: const Icon(Icons.create_new_folder_outlined),
-                          ),
-                          if (selected.isNotEmpty)
-                            PopupMenuButton<String>(
-                              tooltip: 'Действия с проектом',
-                              enabled: !c.busy,
-                              onSelected: (v) {
-                                final p = tree.byId[selected]!;
-                                if (v == 'sub') project(null, selected);
-                                if (v == 'edit') project(p);
-                                if (v == 'delete') deleteProject(p);
-                              },
-                              itemBuilder: (_) => const [
-                                PopupMenuItem(
-                                  value: 'sub',
-                                  child: Text('Добавить подпроект'),
-                                ),
-                                PopupMenuItem(
-                                  value: 'edit',
-                                  child: Text('Переименовать / переместить'),
-                                ),
-                                PopupMenuItem(
-                                  value: 'delete',
-                                  child: Text('Удалить с подпроектами'),
-                                ),
-                              ],
-                            ),
-                        ],
-                      ),
-                    ),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       child: SearchPanel(
