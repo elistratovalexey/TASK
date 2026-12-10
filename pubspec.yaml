@@ -58,7 +58,7 @@ msix_config:
   display_name: Мои проекты
   publisher_display_name: Project Reminders
   identity_name: ProjectReminders.Personal
-  msix_version: 1.5.3.4
+  msix_version: 1.5.3.0
   publisher: CN=ProjectReminders
   capabilities: internetClient, microphone, webcam
   toast_activator:

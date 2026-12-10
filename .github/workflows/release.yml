@@ -25,7 +25,7 @@ jobs:
           pa += 1; bn += 1
           new = f'{maj}.{mi}.{pa}'
           s = re.sub(r'^version: .*', f'version: {new}+{bn}', s, flags=re.M)
-          s = re.sub(r'msix_version: .*', f'msix_version: {new}.{bn}', s, flags=re.M)
+          s = re.sub(r'msix_version: .*', f'msix_version: {new}.0', s, flags=re.M)
           open('pubspec.yaml', 'w').write(s)
           v = open('lib/version.dart').read()
           v = re.sub(r"const (?:String )?appVersion = '.*'", f"const appVersion = '{new}'", v)
