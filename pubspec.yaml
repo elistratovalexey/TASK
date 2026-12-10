@@ -42,6 +42,7 @@ dependencies:
   # image 4.11.0 требует decodeLazy, отсутствующий в archive 4.0.9;
   # 4.10.1 совместим с archive 4.x (см. конфликт pdf->image->archive).
   image: 4.10.1
+  home_widget: ^0.6.0
 flutter:
   uses-material-design: true
   assets:
