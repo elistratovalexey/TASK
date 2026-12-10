@@ -254,7 +254,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
     final tasks = c.data.visible('task').where((t) => ids.contains(t['projectId'])).length;
     final path = tree.path(p['id']);
     final nl = String.fromCharCode(10);
-    final msg = '«$path»' + nl + 'Подпроектов: ${ids.length - 1}, задач: $tasks. Всё это будет удалено на всех устройствах после синхронизации. Перед удалением сохраняется автоматическая копия.';
+    final msg = '«$path»$nlПодпроектов: ${ids.length - 1}, задач: $tasks. Всё это будет удалено на всех устройствах после синхронизации. Перед удалением сохраняется автоматическая копия.';
     final yes = await confirm(context, 'Удалить проект?', msg, action: 'Удалить');
     if (!yes) return;
     if (await c.deleteProject(p['id'])) setState(() => projectId = '');
@@ -585,6 +585,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
                             final checklist = t['checklist'] as List;
                             final pname = t['inbox'] == true ? 'Из почты — выберите проект' : tree.byId.containsKey(t['projectId']) ? tree.path(t['projectId']) : 'Проект недоступен (проверьте конфликты)';
                             final prioLabel = t['priority'] == 2 ? ' • Высокий приоритет' : '';
+                            final nl = String.fromCharCode(10);
                             final attachments = (t['attachments'] as List?) ?? const [];
                             return Card(margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4), clipBehavior: Clip.antiAlias, child: ColorStripe(colorKey: t['color'], child: Column(children: [
                               ListTile(
