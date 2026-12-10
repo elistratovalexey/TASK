@@ -191,10 +191,18 @@ jobs:
           else
             echo "WARNING: no ANDROID_KEYSTORE_BASE64 secret; APK signed per-run (updates will fail)"
           fi
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
       - name: Build Android
         run: |
-          flutter build apk --release
-          flutter build appbundle --release
+          ok=0
+          for i in 1 2 3 4; do
+            if flutter build apk --release && flutter build appbundle --release; then ok=1; break; fi
+            echo "Gradle network/rate-limit (429): retry $i, waiting 90s"
+            sleep 90
+          done
+          if [ "$ok" != "1" ]; then echo "Android build failed after retries"; exit 1; fi
           mkdir -p out
           cp build/app/outputs/flutter-apk/app-release.apk out/project-reminders-android.apk
           cp build/app/outputs/bundle/release/app-release.aab out/project-reminders-android.aab
