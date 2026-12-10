@@ -51,6 +51,7 @@ import 'ics_import_page.dart';
 import 'weekly_review.dart';
 import 'calendar_sync_page.dart';
 import 'github_update_page.dart';
+import 'widget_sync.dart';
 
 String? pendingShortcut;
 
