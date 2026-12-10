@@ -1,0 +1,92 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Версия (например 1.5.0)'
+        required: true
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            kind: windows
+          - os: ubuntu-latest
+            kind: android
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: 'stable', cache: true }
+      - name: Set version from tag / input
+        shell: bash
+        run: |
+          V="${{ github.event.inputs.version || github.ref_name }}"; V="${V#v}"
+          sed -i "s/^version: .*/version: ${V}+${{ github.run_number }}/" pubspec.yaml
+          sed -i "s/msix_version: .*/msix_version: ${V}.${{ github.run_number }}/" pubspec.yaml
+          sed -i "s/const appVersion = '.*'/const appVersion = '${V}'/" lib/version.dart
+      - run: flutter pub get
+      - name: Build Windows + MSIX
+        if: matrix.kind == 'windows'
+        shell: pwsh
+        run: |
+          flutter build windows --release
+          dart run msix:create --sign-msix false
+          $release = "build/windows/x64/runner/Release"
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          $msix = Get-ChildItem "$release/*.msix" | Select-Object -First 1
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=ProjectReminders" -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddYears(5)
+          $pass = ConvertTo-SecureString "ci-sign-password" -Force -AsPlainText
+          $pfx = "$env:RUNNER_TEMP\sign.pfx"
+          Export-PfxCertificate -Cert $cert -FilePath $pfx -Password $pass | Out-Null
+          [IO.File]::WriteAllBytes("out/project_reminders.cer", $cert.Export('Cert'))
+          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+          & $signtool sign /fd SHA256 /f $pfx /p "ci-sign-password" $msix.FullName
+          Copy-Item $msix.FullName out/project-reminders-windows.msix
+          Compress-Archive -Path "$release/*" -DestinationPath out/project-reminders-windows-portable.zip
+      - name: Build Android
+        if: matrix.kind == 'android'
+        run: |
+          flutter build apk --release
+          flutter build appbundle --release
+          mkdir -p out
+          cp build/app/outputs/flutter-apk/app-release.apk out/project-reminders-android.apk
+          cp build/app/outputs/bundle/release/app-release.aab out/project-reminders-android.aab
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.kind }}
+          path: out/
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: release-windows, path: release }
+      - uses: actions/download-artifact@v4
+        with: { name: release-android, path: release }
+      - name: Generate update.json
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os
+          files = {}
+          for key, name in [('windows','project-reminders-windows.msix'), ('android','project-reminders-android.apk')]:
+              p = os.path.join('release', name)
+              if os.path.exists(p):
+                  h = hashlib.sha256(open(p,'rb').read()).hexdigest()
+                  files[key] = {'name': name, 'size': os.path.getsize(p), 'sha256': h}
+          tag = os.environ.get('GITHUB_REF_NAME','').lstrip('v') or '0.0.0'
+          json.dump({'version': tag, 'notes': 'Release ' + tag, 'publishedAt': '', 'files': files}, open('release/update.json','w'), ensure_ascii=False, indent=2)
+          PY
+      - uses: actions/upload-artifact@v4
+        with: { name: release-bundle, path: release/ }
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release/*
+          generate_release_notes: true
