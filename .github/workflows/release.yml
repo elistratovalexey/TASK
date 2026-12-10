@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
-        with: { channel: 'stable', cache: true }
+        with: { version: '3.47.7', cache: true }
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
@@ -26,7 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
-        with: { channel: 'stable', cache: true }
+        with: { version: '3.47.7', cache: true }
       - name: Linux build deps
         run: |
           sudo apt-get update
@@ -78,7 +78,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
-        with: { channel: 'stable', cache: true }
+        with: { version: '3.47.7', cache: true }
       - name: Set version
         shell: bash
         run: |
@@ -113,7 +113,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
-        with: { channel: 'stable', cache: true }
+        with: { version: '3.47.7', cache: true }
       - name: Set version
         shell: bash
         run: |

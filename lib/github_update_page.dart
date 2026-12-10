@@ -43,8 +43,10 @@ class _GitHubUpdatePageState extends State<GitHubUpdatePage> {
         FilledButton(
           onPressed: !newer || busy ? null : () async {
             setState(() => busy = true);
+            final mm = m;
+            if (mm == null) return;
             try {
-              final f = await widget.controller.downloadGitHubUpdate(m!);
+              final f = await widget.controller.downloadGitHubUpdate(mm);
               setState(() => status = 'Загружено: ${f.path}');
               await OpenFilex.open(f.path);
             } catch (e) {
@@ -53,7 +55,7 @@ class _GitHubUpdatePageState extends State<GitHubUpdatePage> {
               if (mounted) setState(() => busy = false);
             }
           },
-          child: Text(newer ? 'Скачать и установить ${m!.version}' : 'Обновлений нет'),
+          child: Text(newer ? 'Скачать и установить ${m?.version ?? ''}' : 'Обновлений нет'),
         ),
       ]),
     );
