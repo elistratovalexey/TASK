@@ -56,9 +56,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(TaskApplication(controller: c));
-    tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Создать проект'));
+    await tester.tap(find.text('Создать проект').first);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Сварочный комплекс');
     await tester.tap(find.text('Сохранить'));
@@ -67,8 +65,6 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(c.data.visible('project'), hasLength(1));
-    await tester.tapAt(const Offset(950, 800));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Задача'));
     await tester.pumpAndSettle();
     await tester.enterText(
