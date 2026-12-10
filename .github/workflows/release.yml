@@ -8,21 +8,77 @@ on:
         description: 'Версия (например 1.5.0)'
         required: true
 jobs:
-  build:
-    strategy:
-      matrix:
-        include:
-          - os: windows-latest
-            kind: windows
-          - os: ubuntu-latest
-            kind: android
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with: { channel: 'stable', cache: true }
-      - name: Set version from tag / input
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+  build-linux:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: 'stable', cache: true }
+      - name: Linux build deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libgtk-3-dev libblkid-dev liblzma-dev clang cmake pkg-config dpkg-dev
+      - name: Set version
+        shell: bash
+        run: |
+          V="${{ github.event.inputs.version || github.ref_name }}"; V="${V#v}"
+          sed -i "s/^version: .*/version: ${V}+${{ github.run_number }}/" pubspec.yaml
+          sed -i "s/msix_version: .*/msix_version: ${V}.${{ github.run_number }}/" pubspec.yaml
+          sed -i "s/const appVersion = '.*'/const appVersion = '${V}'/" lib/version.dart
+      - run: flutter pub get
+      - run: flutter config --enable-linux-desktop
+      - run: flutter build linux --release
+      - name: Package .deb
+        shell: bash
+        run: |
+          V="${{ github.event.inputs.version || github.ref_name }}"; V="${V#v}"
+          BIN=$(find build/linux/x64/release/bundle -maxdepth 1 -type f -executable -printf '%f\n' | head -1)
+          mkdir -p out deb/DEBIAN deb/opt/moi-proekty deb/usr/local/bin deb/usr/share/applications
+          cp -r build/linux/x64/release/bundle/* deb/opt/moi-proekty/
+          printf '#!/bin/sh\nexec /opt/moi-proekty/%s "$@"\n' "$BIN" > deb/usr/local/bin/moi-proekty
+          chmod 755 deb/usr/local/bin/moi-proekty
+          cat > deb/usr/share/applications/moi-proekty.desktop <<EOF
+          [Desktop Entry]
+          Name=Мои проекты
+          Exec=/usr/local/bin/moi-proekty
+          Type=Application
+          Categories=Office;ProjectManagement;
+          Terminal=false
+          EOF
+          cat > deb/DEBIAN/control <<EOF
+          Package: moi-proekty
+          Version: ${V}
+          Section: utils
+          Priority: optional
+          Architecture: amd64
+          Depends: libgtk-3-0, libblkid1, liblzma5
+          Maintainer: Alex Elistratov <elistratov.alexey@gmail.com>
+          Description: Personal project task manager
+          EOF
+          dpkg-deb --build deb "out/moi-proekty_${V}_amd64.deb"
+      - uses: actions/upload-artifact@v4
+        with: { name: release-linux, path: out/ }
+  build-windows:
+    needs: test
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: 'stable', cache: true }
+      - name: Set version
         shell: bash
         run: |
           V="${{ github.event.inputs.version || github.ref_name }}"; V="${V#v}"
@@ -31,7 +87,6 @@ jobs:
           sed -i "s/const appVersion = '.*'/const appVersion = '${V}'/" lib/version.dart
       - run: flutter pub get
       - name: Build Windows + MSIX
-        if: matrix.kind == 'windows'
         shell: pwsh
         run: |
           flutter build windows --release
@@ -48,8 +103,25 @@ jobs:
           & $signtool sign /fd SHA256 /f $pfx /p "ci-sign-password" $msix.FullName
           Copy-Item $msix.FullName out/project-reminders-windows.msix
           Compress-Archive -Path "$release/*" -DestinationPath out/project-reminders-windows-portable.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: release-windows, path: out/ }
+  build-android:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: 'stable', cache: true }
+      - name: Set version
+        shell: bash
+        run: |
+          V="${{ github.event.inputs.version || github.ref_name }}"; V="${V#v}"
+          sed -i "s/^version: .*/version: ${V}+${{ github.run_number }}/" pubspec.yaml
+          sed -i "s/msix_version: .*/msix_version: ${V}.${{ github.run_number }}/" pubspec.yaml
+          sed -i "s/const appVersion = '.*'/const appVersion = '${V}'/" lib/version.dart
+      - run: flutter pub get
       - name: Build Android
-        if: matrix.kind == 'android'
         run: |
           flutter build apk --release
           flutter build appbundle --release
@@ -57,16 +129,16 @@ jobs:
           cp build/app/outputs/flutter-apk/app-release.apk out/project-reminders-android.apk
           cp build/app/outputs/bundle/release/app-release.aab out/project-reminders-android.aab
       - uses: actions/upload-artifact@v4
-        with:
-          name: release-${{ matrix.kind }}
-          path: out/
+        with: { name: release-android, path: out/ }
   publish:
-    needs: build
+    needs: [build-linux, build-windows, build-android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: release-linux, path: release }
       - uses: actions/download-artifact@v4
         with: { name: release-windows, path: release }
       - uses: actions/download-artifact@v4
@@ -74,15 +146,17 @@ jobs:
       - name: Generate update.json
         run: |
           python3 - <<'PY'
-          import hashlib, json, os
+          import glob, hashlib, json, os
           files = {}
-          for key, name in [('windows','project-reminders-windows.msix'), ('android','project-reminders-android.apk')]:
-              p = os.path.join('release', name)
-              if os.path.exists(p):
-                  h = hashlib.sha256(open(p,'rb').read()).hexdigest()
-                  files[key] = {'name': name, 'size': os.path.getsize(p), 'sha256': h}
+          for key, pat in [('windows','*.msix'), ('android','*.apk'), ('linux','*.deb')]:
+              g = glob.glob(os.path.join('release', pat))
+              if g:
+                  p = g[0]
+                  files[key] = {'name': os.path.basename(p), 'size': os.path.getsize(p),
+                                'sha256': hashlib.sha256(open(p,'rb').read()).hexdigest()}
           tag = os.environ.get('GITHUB_REF_NAME','').lstrip('v') or '0.0.0'
-          json.dump({'version': tag, 'notes': 'Release ' + tag, 'publishedAt': '', 'files': files}, open('release/update.json','w'), ensure_ascii=False, indent=2)
+          json.dump({'version': tag, 'notes': 'Release ' + tag, 'publishedAt': '', 'files': files},
+                    open('release/update.json','w'), ensure_ascii=False, indent=2)
           PY
       - uses: actions/upload-artifact@v4
         with: { name: release-bundle, path: release/ }
