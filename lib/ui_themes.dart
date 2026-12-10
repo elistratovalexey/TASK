@@ -58,7 +58,7 @@ ThemeData buildUiTheme(String id, Color accent) {
     appBarTheme: AppBarTheme(backgroundColor: p.side, foregroundColor: p.ink, elevation: 0),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: p.side,
-      indicatorColor: accent.withOpacity(.16),
+      indicatorColor: accent.withValues(alpha: .16),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,

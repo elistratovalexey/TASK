@@ -6,7 +6,6 @@ import 'calendar_sync.dart';
 import 'caldav.dart';
 import 'cloud.dart';
 import 'controller.dart';
-import 'domain.dart';
 
 extension CalendarAutoSync on AppController {
   Future<String> syncCalendarWithMail() async {

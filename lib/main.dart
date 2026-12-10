@@ -117,7 +117,6 @@ class TaskApplication extends StatelessWidget {
     listenable: controller,
     builder: (_, _) {
       final seed = colors[controller.prefs.getString('color')] ?? Colors.indigo;
-      final mode = controller.prefs.getString('theme') ?? 'system';
       final uiTheme = controller.prefs.getString('ui_theme') ?? 'graphite';
       return MaterialApp(
         debugShowCheckedModeBanner: false,

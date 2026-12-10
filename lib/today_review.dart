@@ -42,7 +42,7 @@ class _TodayReviewPageState extends State<TodayReviewPage> {
         if (slots.isEmpty) const Text('На сегодня ничего не запланировано.'),
         ...slots.map((s) => ListTile(
               dense: true,
-              leading: Text('${hm(s.from.hour * 60 + s.from.minute)}'),
+              leading: Text(hm(s.from.hour * 60 + s.from.minute)),
               title: Text(s.task['title'] as String, maxLines: 1, overflow: TextOverflow.ellipsis),
               trailing: Text('${s.minutes} мин'),
             )),
