@@ -10,6 +10,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
+import 'package:flutter/services.dart';
+import 'package:hotkey_manager/hotkey_manager.dart';
 import 'package:workmanager/workmanager.dart';
 
 import 'accessibility.dart';
@@ -37,6 +39,18 @@ import 'row_ui.dart';
 import 'attachments_ui.dart';
 import 'storage.dart';
 import 'ui_common.dart';
+import 'quick_add.dart';
+import 'command_palette.dart';
+import 'focus_timer.dart';
+import 'today_review.dart';
+import 'kanban.dart';
+import 'task_status.dart';
+import 'habits_page.dart';
+import 'eisenhower.dart';
+import 'ics_import_page.dart';
+import 'weekly_review.dart';
+import 'calendar_sync_page.dart';
+import 'github_update_page.dart';
 
 String? pendingShortcut;
 
@@ -174,6 +188,14 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (Platform.isWindows) {
+      hotKeyManager.register(HotKey(key: LogicalKeyboardKey.keyK, modifiers: [HotKeyModifier.control]), keyDownHandler: (_) => _palette());
+      hotKeyManager.register(HotKey(key: LogicalKeyboardKey.keyN, modifiers: [HotKeyModifier.control, HotKeyModifier.alt]), keyDownHandler: (_) => _quickAdd());
+    }
+    if (Platform.isAndroid) {
+      c.addListener(() => WidgetSync.update(c));
+      WidgetSync.update(c);
+    }
     final s = pendingShortcut;
     pendingShortcut = null;
     if (s != null) {
@@ -320,6 +342,20 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
     MaterialPageRoute(builder: (_) => SettingsPage(controller: c)),
   );
 
+  void _quickAdd() => showDialog(context: context, builder: (_) => QuickAddDialog(controller: c));
+
+  void _palette() => showDialog(
+        context: context,
+        builder: (_) => CommandPalette(
+          controller: c,
+          onQuickAdd: _quickAdd,
+          onFeatures: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FeaturesPage(controller: c))),
+          onSettings: settings,
+          onSync: sync,
+          onOpenTask: edit,
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final projects = c.data.visible('project');
@@ -436,6 +472,26 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
             icon: const Icon(Icons.view_timeline_outlined),
           ),
           IconButton(
+            tooltip: 'Быстрая задача (Ctrl+Alt+N)',
+            onPressed: !c.ready ? null : _quickAdd,
+            icon: const Icon(Icons.bolt),
+          ),
+          IconButton(
+            tooltip: 'Командная палитра (Ctrl+K)',
+            onPressed: !c.ready ? null : _palette,
+            icon: const Icon(Icons.keyboard_command_key),
+          ),
+          IconButton(
+            tooltip: 'Обзор дня',
+            onPressed: !c.ready ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => TodayReviewPage(controller: c))),
+            icon: const Icon(Icons.today),
+          ),
+          IconButton(
+            tooltip: 'Kanban',
+            onPressed: !c.ready ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => KanbanPage(controller: c, onOpen: edit))),
+            icon: const Icon(Icons.view_kanban),
+          ),
+          IconButton(
             tooltip: 'Настройки',
             onPressed: c.busy || !c.ready ? null : settings,
             icon: const Icon(Icons.settings_outlined),
@@ -447,27 +503,32 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
           PopupMenuButton<String>(
             tooltip: 'Ещё',
             enabled: c.ready,
-            onSelected: (v) => showDialog<void>(
-              context: context,
-              builder: (_) => v == 'excel'
-                  ? ExportDialog(controller: c)
-                  : UpdateDialog(controller: c),
-            ),
+            onSelected: (v) {
+              if (v == 'excel' || v == 'update') {
+                showDialog<void>(context: context, builder: (_) => v == 'excel' ? ExportDialog(controller: c) : UpdateDialog(controller: c));
+              } else if (v == 'habits') {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => HabitsPage(controller: c)));
+              } else if (v == 'matrix') {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => MatrixPage(controller: c, onOpen: edit)));
+              } else if (v == 'ics') {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => IcsImportPage(controller: c)));
+              } else if (v == 'weekly') {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => WeeklyReviewPage(controller: c)));
+              } else if (v == 'calendar') {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => CalendarSyncPage(controller: c)));
+              } else if (v == 'github') {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => GitHubUpdatePage(controller: c)));
+              }
+            },
             itemBuilder: (_) => const [
-              PopupMenuItem(
-                value: 'excel',
-                child: ListTile(
-                  leading: Icon(Icons.table_view_outlined),
-                  title: Text('Задачи в Excel на почту'),
-                ),
-              ),
-              PopupMenuItem(
-                value: 'update',
-                child: ListTile(
-                  leading: Icon(Icons.system_update_outlined),
-                  title: Text('Проверить обновление'),
-                ),
-              ),
+              PopupMenuItem(value: 'excel', child: ListTile(leading: Icon(Icons.table_view_outlined), title: Text('Задачи в Excel на почту'))),
+              PopupMenuItem(value: 'update', child: ListTile(leading: Icon(Icons.system_update_outlined), title: Text('Проверить обновление (облако)'))),
+              PopupMenuItem(value: 'github', child: ListTile(leading: Icon(Icons.system_update_outlined), title: Text('Обновление через GitHub'))),
+              PopupMenuItem(value: 'habits', child: ListTile(leading: Icon(Icons.local_fire_department_outlined), title: Text('Привычки'))),
+              PopupMenuItem(value: 'matrix', child: ListTile(leading: Icon(Icons.grid_view_outlined), title: Text('Матрица Эйзенхауэра'))),
+              PopupMenuItem(value: 'ics', child: ListTile(leading: Icon(Icons.event_outlined), title: Text('Импорт календаря (.ics)'))),
+              PopupMenuItem(value: 'weekly', child: ListTile(leading: Icon(Icons.insights_outlined), title: Text('Недельный обзор'))),
+              PopupMenuItem(value: 'calendar', child: ListTile(leading: Icon(Icons.calendar_month_outlined), title: Text('Календарь (.ics)'))),
             ],
           ),
         ],
@@ -723,6 +784,9 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
                                                 t,
                                               ).isNotEmpty)
                                                 'Задействованы: ${involvedNames(c.data, t, short: true).join(', ')}',
+                                              if (t['waiting'] == true)
+                                                'Жду ответа: ${t['waitingFor'] ?? '—'}',
+                                              if (t['mit'] == true) '★ Главная задача дня',
                                               if (workLabel(t) != null)
                                                 workLabel(t)!,
                                               if (!onTimeline(t))
@@ -756,6 +820,13 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
                                                     Icons.play_circle_outline,
                                                   ),
                                                 ),
+                                              IconButton(
+                                                tooltip: 'Фокус-таймер',
+                                                onPressed: c.busy || conflict
+                                                    ? null
+                                                    : () => Navigator.push(context, MaterialPageRoute(builder: (_) => FocusTimerPage(controller: c, task: t))),
+                                                icon: const Icon(Icons.timer_outlined),
+                                              ),
                                               IconButton(
                                                 tooltip: 'Удалить задачу',
                                                 onPressed: c.busy || conflict
@@ -1031,6 +1102,9 @@ class _TaskEditorState extends State<TaskEditor> {
       ? (widget.controller.prefs.getInt('default_estimate') ?? defaultEstimate)
       : estimateOf(widget.old!);
   late bool timeline = widget.old?['timeline'] != false;
+  late bool waiting = widget.old?['waiting'] == true;
+  late bool habit = widget.old?['habit'] == true;
+  late final waitingFor = TextEditingController(text: widget.old?['waitingFor'] ?? '');
   late List<String> people = [
     for (final id in (widget.old?['people'] as List?) ?? const []) id as String,
   ];
@@ -1056,6 +1130,7 @@ class _TaskEditorState extends State<TaskEditor> {
     notes.dispose();
     checklistCtl.dispose();
     reason.dispose();
+    waitingFor.dispose();
     super.dispose();
   }
 
@@ -1126,6 +1201,9 @@ class _TaskEditorState extends State<TaskEditor> {
         'timeline': timeline,
         'reminder': reminder,
         'repeat': repeat,
+        'waiting': waiting,
+        'waitingFor': waitingFor.text.trim().isEmpty ? null : waitingFor.text.trim(),
+        'habit': habit,
         'checklist': checklist,
         'attachments': attachments,
         if (color != null) 'color': color,
@@ -1298,6 +1376,22 @@ class _TaskEditorState extends State<TaskEditor> {
                 'Если снять, задача не попадает в шкалу дня, загрузку '
                 'календаря и планирование',
               ),
+            ),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: waiting,
+              onChanged: (v) => setState(() => waiting = v!),
+              title: const Text('Жду ответа (делегировано)'),
+            ),
+            if (waiting)
+              TextField(controller: waitingFor, decoration: const InputDecoration(labelText: 'От кого жду ответа')),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: habit,
+              onChanged: (v) => setState(() { habit = v!; if (v) repeat = 'daily'; }),
+              title: const Text('Привычка (ежедневная отметка)'),
             ),
             const SizedBox(height: 12),
             WorkTimeEditor(
