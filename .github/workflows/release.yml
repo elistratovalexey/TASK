@@ -69,6 +69,18 @@ jobs:
       - run: flutter pub get
       - name: Add Linux platform scaffolding
         run: flutter create --platforms=linux --org ru.local.projectmanager --project-name project_reminders .
+      - name: Relax plugin warnings-as-errors
+        run: |
+          python3 - <<'PY'
+          import io
+          p = 'linux/CMakeLists.txt'; s = io.open(p).read()
+          anchor = 'include(flutter/generated_plugins.cmake)'
+          add = 'add_compile_options(-Wno-error -Wno-deprecated-literal-operator -Wno-sometimes-uninitialized)\n'
+          if add not in s:
+              s = s.replace(anchor, add + anchor, 1)
+          io.open(p, 'w').write(s)
+          print('linux CMake warnings relaxed')
+          PY
       - run: flutter config --enable-linux-desktop
       - run: flutter build linux --release
       - name: Package .deb
