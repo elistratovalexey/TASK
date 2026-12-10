@@ -252,8 +252,10 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
     final tree = ProjectTree(c.data.visible('project'));
     final ids = tree.subtree(p['id']);
     final tasks = c.data.visible('task').where((t) => ids.contains(t['projectId'])).length;
-    final yes = await confirm(context, 'Удалить проект?', '«${tree.path(p['id'])}»
-Подпроектов: ${ids.length - 1}, задач: $tasks. Всё это будет удалено на всех устройствах после синхронизации. Перед удалением сохраняется автоматическая копия.', action: 'Удалить');
+    final path = tree.path(p['id']);
+    final msg = "«$path»
+Подпроектов: ${ids.length - 1}, задач: $tasks. Всё это будет удалено на всех устройствах после синхронизации. Перед удалением сохраняется автоматическая копия.";
+    final yes = await confirm(context, 'Удалить проект?', msg, action: 'Удалить');
     if (!yes) return;
     if (await c.deleteProject(p['id'])) setState(() => projectId = '');
   }
@@ -582,29 +584,30 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
                             final overdue = t['done'] != true && t['due'] != null && DateTime.parse(t['due']).isBefore(now);
                             final checklist = t['checklist'] as List;
                             final pname = t['inbox'] == true ? 'Из почты — выберите проект' : tree.byId.containsKey(t['projectId']) ? tree.path(t['projectId']) : 'Проект недоступен (проверьте конфликты)';
+                            final prioLabel = t['priority'] == 2 ? ' • Высокий приоритет' : '';
                             final attachments = (t['attachments'] as List?) ?? const [];
                             return Card(margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4), clipBehavior: Clip.antiAlias, child: ColorStripe(colorKey: t['color'], child: Column(children: [
                               ListTile(
                                 leading: Checkbox(value: t['done'], onChanged: c.busy || conflict ? null : (_) => c.complete(t)),
                                 title: Text(t['title'], style: TextStyle(decoration: t['done'] == true ? TextDecoration.lineThrough : null)),
                                 subtitle: Text([
-                                  '$pname${t['priority'] == 2 ? ' • Высокий приоритет' : ''}',
-                                  if (t['due'] != null) 'Срок: ${dateLabel(t['due'])}',
-                                  if (t['reminder'] != null) 'Напомнить: ${dateLabel(t['reminder'])}',
+                                  "$pname$prioLabel",
+                                  if (t['due'] != null) "Срок: ${dateLabel(t['due'])}",
+                                  if (t['reminder'] != null) "Напомнить: ${dateLabel(t['reminder'])}",
                                   if (t['repeat'] != 'none') repeatNames[t['repeat']]!,
-                                  if (t['notes'].isNotEmpty) t['notes'],
-                                  if (checklist.isNotEmpty) 'Чек-лист: ${checklist.where((x) => x['done'] == true).length}/${checklist.length}',
-                                  if (attachments.isNotEmpty) 'Вложений: ${attachments.length}',
-                                  if (dueMoves(t) > 0) 'Срок переносился: ${dueMoves(t)}',
-                                  'Оценка: ${estimateLabel(estimateOf(t))}',
-                                  if (involvedNames(c.data, t).isNotEmpty) 'Задействованы: ${involvedNames(c.data, t, short: true).join(', ')}',
-                                  if (t['waiting'] == true) 'Жду ответа: ${t['waitingFor'] ?? '—'}',
+                                  if ((t['notes'] as String).isNotEmpty) t['notes'],
+                                  if (checklist.isNotEmpty) "Чек-лист: ${checklist.where((x) => x['done'] == true).length}/${checklist.length}",
+                                  if (attachments.isNotEmpty) "Вложений: ${attachments.length}",
+                                  if (dueMoves(t) > 0) "Срок переносился: ${dueMoves(t)}",
+                                  "Оценка: ${estimateLabel(estimateOf(t))}",
+                                  if (involvedNames(c.data, t).isNotEmpty) "Задействованы: ${involvedNames(c.data, t, short: true).join(', ')}",
+                                  if (t['waiting'] == true) "Жду ответа: ${t['waitingFor'] ?? '—'}",
                                   if (t['mit'] == true) '★ Главная задача дня',
                                   if (workLabel(t) != null) workLabel(t)!,
                                   if (!onTimeline(t)) 'Не на временной шкале',
                                   if (conflict) 'Конфликт: редактирование временно заблокировано',
-                                ].join('
-'), style: TextStyle(color: overdue ? Theme.of(context).colorScheme.error : null)),
+                                ].join("
+"), style: TextStyle(color: overdue ? Theme.of(context).colorScheme.error : null)),
                                 isThreeLine: true,
                                 onTap: c.busy || conflict ? null : () { if (wide) { setState(() => readId = t['id']); } else { edit(t); } },
                                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
