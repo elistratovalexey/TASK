@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'controller.dart';
 import 'domain.dart';
+import 'people.dart';
 import 'search_store.dart';
 import 'ui_themes.dart';
 
@@ -44,7 +45,11 @@ class ProjectsSidebar extends StatefulWidget {
   final String filter;
   final ValueChanged<String> onProject;
   final ValueChanged<String> onFilter;
-  const ProjectsSidebar({super.key, required this.c, required this.project, required this.filter, required this.onProject, required this.onFilter});
+  final String personId;
+  final ValueChanged<String> onPerson;
+  final VoidCallback onCreateProject;
+  final ValueChanged<String> onProjectMenu;
+  const ProjectsSidebar({super.key, required this.c, required this.project, required this.filter, required this.onProject, required this.onFilter, required this.personId, required this.onPerson, required this.onCreateProject, required this.onProjectMenu});
   @override
   State<ProjectsSidebar> createState() => _ProjectsSidebarState();
 }
@@ -87,7 +92,10 @@ class _ProjectsSidebarState extends State<ProjectsSidebar> {
                         onPressed: () => setState(() => expand.contains(id) ? expand.remove(id) : expand.add(id)),
                       ),
                 title: Text(p['name'] as String, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
-                trailing: Text('${tasks.where((t) => t['projectId'] == id && t['done'] != true).length}', style: Theme.of(context).textTheme.bodySmall),
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text('${tasks.where((t) => t['projectId'] == id && t['done'] != true).length}', style: Theme.of(context).textTheme.bodySmall),
+                  IconButton(iconSize: 18, tooltip: 'Действия с проектом', onPressed: () => widget.onProjectMenu(id), icon: const Icon(Icons.more_vert)),
+                ]),
                 onTap: () => widget.onProject(id),
               ),
               if (expand.contains(id)) treeLevel(id, depth + 1),
@@ -100,6 +108,32 @@ class _ProjectsSidebarState extends State<ProjectsSidebar> {
         leading: CircleAvatar(child: Text('Е', style: TextStyle(color: Theme.of(context).colorScheme.onPrimary))),
         title: const Text('Мои проекты', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
         subtitle: const Text('elistratov.alexey', style: TextStyle(fontSize: 11)),
+      ),
+      const Divider(),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+        child: DropdownButtonFormField<String>(
+          initialValue: peopleById(c.data).containsKey(widget.personId) ? widget.personId : '',
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Задействован', prefixIcon: Icon(Icons.person_outline), isDense: true),
+          items: [
+            const DropdownMenuItem(value: '', child: Text('Все люди')),
+            for (final p in peopleList(c.data))
+              DropdownMenuItem(value: p['id'] as String, child: Text(p['name'] as String, overflow: TextOverflow.ellipsis)),
+          ],
+          onChanged: (v) => widget.onPerson(v ?? ''),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+        child: OutlinedButton.icon(onPressed: widget.onCreateProject, icon: const Icon(Icons.create_new_folder_outlined), label: const Text('Создать проект')),
+      ),
+      ListTile(
+        dense: true,
+        selected: widget.project.isEmpty,
+        leading: const Icon(Icons.apps, size: 20),
+        title: const Text('Все проекты', style: TextStyle(fontSize: 13)),
+        onTap: () => widget.onProject(''),
       ),
       const Divider(),
       for (final (k, ic, lb, ct) in smart)

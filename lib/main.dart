@@ -647,37 +647,6 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
                         ],
                       ),
                     ),
-                    if (c.data.visible('person').isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                        child: DropdownButtonFormField<String>(
-                          key: ValueKey('person-$personId'),
-                          initialValue: peopleById(c.data).containsKey(personId)
-                              ? personId
-                              : '',
-                          isExpanded: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Задействован',
-                            prefixIcon: Icon(Icons.person_outline),
-                            isDense: true,
-                          ),
-                          items: [
-                            const DropdownMenuItem(
-                              value: '',
-                              child: Text('Все люди'),
-                            ),
-                            for (final p in peopleList(c.data))
-                              DropdownMenuItem(
-                                value: p['id'] as String,
-                                child: Text(
-                                  p['name'],
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                          ],
-                          onChanged: (v) => setState(() => personId = v ?? ''),
-                        ),
-                      ),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       child: SearchPanel(
