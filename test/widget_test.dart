@@ -40,6 +40,8 @@ void main() {
     await tester.pumpWidget(TaskApplication(controller: c));
     await tester.pumpAndSettle();
     expect(find.text('Мои проекты'), findsOneWidget);
+    tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
+    await tester.pumpAndSettle();
     expect(find.text('Все проекты'), findsOneWidget);
     expect(find.text('Задача'), findsOneWidget);
     expect(
@@ -54,7 +56,9 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(TaskApplication(controller: c));
-    await tester.tap(find.byTooltip('Создать проект'));
+    tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Создать проект'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'Сварочный комплекс');
     await tester.tap(find.text('Сохранить'));
@@ -63,6 +67,8 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(c.data.visible('project'), hasLength(1));
+    await tester.tapAt(const Offset(950, 800));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Задача'));
     await tester.pumpAndSettle();
     await tester.enterText(

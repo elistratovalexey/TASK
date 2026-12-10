@@ -185,6 +185,8 @@ void main() {
         findsOneWidget,
       );
       // Filter by person.
+      tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Все люди'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Сидоров Сидор').last);
