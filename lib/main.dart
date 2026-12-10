@@ -53,6 +53,7 @@ import 'ics_import_page.dart';
 import 'weekly_review.dart';
 import 'calendar_sync_page.dart';
 import 'calendar_autosync.dart';
+import 'calendar_mail.dart';
 import 'dart:async';
 import 'github_update_page.dart';
 import 'widget_sync.dart';
