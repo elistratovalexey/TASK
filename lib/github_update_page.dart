@@ -2,7 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:open_filex/open_filex.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'controller.dart';
 import 'controller_p5.dart';
 import 'updates.dart';
@@ -59,11 +59,15 @@ class _GitHubUpdatePageState extends State<GitHubUpdatePage> {
         const SizedBox(height: 12),
         FilledButton(
           onPressed: !newer || busy ? null : () async {
+            final url = m.files[platformKey]?['url'] as String?;
+            if (url == null) {
+              setState(() => status = 'Для этой платформы установщик не опубликован.');
+              return;
+            }
             setState(() => busy = true);
             try {
-              final f = await widget.controller.downloadGitHubUpdate(m);
-              setState(() => status = 'Загружено: ${f.path}');
-              await OpenFilex.open(f.path);
+              await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+              setState(() => status = 'Скачивание открыто в браузере. После загрузки запустите установщик.');
             } catch (e) {
               setState(() => status = 'Ошибка: $e');
             } finally {

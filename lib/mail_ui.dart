@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'cloud.dart';
 import 'controller.dart';
+import 'calendar_mail.dart';
 
 /// Popular IMAP servers. Every one of them needs an app password.
 const imapPresets = {
@@ -222,6 +223,22 @@ class _MailIntakePageState extends State<MailIntakePage> {
               label: const Text('Сохранить и проверить почту'),
             ),
           ],
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: working ? null : () async {
+            setState(() { working = true; status = null; });
+            try {
+              final msg = await c.sendIcsToMail();
+              if (mounted) setState(() => status = msg);
+            } catch (e) {
+              if (mounted) setState(() => status = 'Ошибка: $e');
+            } finally {
+              if (mounted) setState(() => working = false);
+            }
+          },
+          icon: const Icon(Icons.event_outlined),
+          label: const Text('Выгрузить все задачи в календарь почты (.ics)'),
         ),
         if (working) const LinearProgressIndicator(),
         if (status != null)
