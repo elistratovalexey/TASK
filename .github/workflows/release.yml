@@ -81,18 +81,23 @@ jobs:
               s = s.replace(anchor, add + anchor, 1)
           io.open(p, 'w').write(s)
           PY
-      - name: Strip -Werror in pub cache plugin CMake
+      - name: Remove -Werror from runner and plugin CMake
         run: |
           python3 - <<'PYINNER'
           import os, io, glob
+          paths = ['linux/CMakeLists.txt']
           root = os.environ.get('PUB_CACHE', os.path.expanduser('~/.pub-cache'))
+          paths += glob.glob(os.path.join(root, 'hosted', 'pub.dev', '*', 'linux', 'CMakeLists.txt'))
           n = 0
-          for p in glob.glob(os.path.join(root, 'hosted', 'pub.dev', '*', 'linux', 'CMakeLists.txt')):
+          for p in paths:
+              if not os.path.exists(p):
+                  continue
               s = io.open(p).read()
-              s2 = s.replace('-Werror', '-Wno-error')
+              s2 = s.replace('-Werror', '')
               if s2 != s:
                   io.open(p, 'w').write(s2); n += 1
-          print('pub-cache plugin CMake patched:', n)
+                  print('stripped -Werror:', p)
+          print('total stripped:', n)
           PYINNER
       - run: flutter build linux --release
       - name: Package .deb
