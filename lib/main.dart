@@ -39,6 +39,8 @@ import 'row_ui.dart';
 import 'attachments_ui.dart';
 import 'storage.dart';
 import 'ui_common.dart';
+import 'ui_themes.dart';
+import 'ui_shell.dart';
 import 'quick_add.dart';
 import 'command_palette.dart';
 import 'focus_timer.dart';
@@ -116,6 +118,7 @@ class TaskApplication extends StatelessWidget {
     builder: (_, _) {
       final seed = colors[controller.prefs.getString('color')] ?? Colors.indigo;
       final mode = controller.prefs.getString('theme') ?? 'system';
+      final uiTheme = controller.prefs.getString('ui_theme') ?? 'graphite';
       return MaterialApp(
         debugShowCheckedModeBanner: false,
         title: 'Мои проекты',
@@ -126,17 +129,9 @@ class TaskApplication extends StatelessWidget {
           ...GlobalMaterialLocalizations.delegates,
         ],
         builder: (ctx, child) => scaleWrapper(ctx, child, controller.prefs),
-        theme: ThemeData(colorSchemeSeed: seed, useMaterial3: true),
-        darkTheme: ThemeData(
-          colorSchemeSeed: seed,
-          brightness: Brightness.dark,
-          useMaterial3: true,
-        ),
-        themeMode: mode == 'dark'
-            ? ThemeMode.dark
-            : mode == 'light'
-            ? ThemeMode.light
-            : ThemeMode.system,
+        theme: buildUiTheme(uiTheme, seed),
+        darkTheme: buildUiTheme(uiTheme, seed),
+        themeMode: ThemeMode.light,
         home: TaskApp(controller: controller),
       );
     },
@@ -183,6 +178,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
   String personId = '';
   Set<String>? searchIds;
   int tab = 0;
+  String readId = '';
   final knowledge = GlobalKey<KnowledgeViewState>();
   Timer? _calTimer;
   final shopping = GlobalKey<ShoppingViewState>();
@@ -424,6 +420,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
           return ad.compareTo(bd);
         });
     return Scaffold(
+      drawer: Drawer(child: ProjectsSidebar(c: c, project: projectId, filter: filter, onProject: (v) { setState(() => projectId = v); Navigator.pop(context); }, onFilter: (v) { setState(() => filter = v); Navigator.pop(context); })),
       appBar: AppBar(
         title: Text(
           tab == 2
@@ -552,7 +549,9 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
             )
           : !c.ready
           ? const Center(child: CircularProgressIndicator())
-          : Center(
+          : LayoutBuilder(builder: (context, cons) {
+              final wide = cons.maxWidth >= 1000;
+              final list = Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 1100),
                 child: Column(
@@ -811,7 +810,13 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
                                           isThreeLine: true,
                                           onTap: c.busy || conflict
                                               ? null
-                                              : () => edit(t),
+                                              : () {
+                                                  if (MediaQuery.sizeOf(context).width >= 1000) {
+                                                    setState(() => readId = t['id']);
+                                                  } else {
+                                                    edit(t);
+                                                  }
+                                                },
                                           trailing: Row(
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
@@ -917,7 +922,17 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
                   ],
                 ),
               ),
-            ),
+            );
+              if (!wide) return list;
+              final readTask = c.data.visible('task').where((t) => t['id'] == readId).toList();
+              return Row(children: [
+                UiRail(tab: tab, onTab: (v) => setState(() => tab = v), onThemes: settings),
+                SizedBox(width: 250, child: ProjectsSidebar(c: c, project: projectId, filter: filter, onProject: (v) => setState(() => projectId = v), onFilter: (v) => setState(() => filter = v))),
+                Expanded(child: list),
+                if (readTask.isNotEmpty)
+                  SizedBox(width: 420, child: TaskReadPane(c: c, task: readTask.first, onEdit: () => edit(readTask.first), onClose: () => setState(() => readId = ''))),
+              ]);
+            }),
       bottomNavigationBar: !c.ready || c.fatal != null
           ? null
           : NavigationBar(
@@ -1764,6 +1779,12 @@ class _SettingsPageState extends State<SettingsPage> {
                     .map((v) => DropdownMenuItem(value: v, child: Text(v)))
                     .toList(),
                 onChanged: c.busy ? null : (v) => setState(() => color = v!),
+              ),
+              DropdownButtonFormField<String>(
+                initialValue: c.prefs.getString('ui_theme') ?? 'graphite',
+                decoration: const InputDecoration(labelText: 'Тема интерфейса'),
+                items: uiThemes.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value))).toList(),
+                onChanged: c.busy ? null : (v) async { await c.prefs.setString('ui_theme', v!); await c.load(); setState(() {}); },
               ),
               _heading('Планирование'),
               TextFormField(
