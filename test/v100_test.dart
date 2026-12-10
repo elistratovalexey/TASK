@@ -413,8 +413,12 @@ void main() {
       size(tester, const Size(360, 800));
       await tester.pumpWidget(TaskApplication(controller: c));
       await tester.pumpAndSettle();
-      expect(find.byTooltip('Календарь занятости'), findsOneWidget);
-      expect(find.byTooltip('Планирование'), findsOneWidget);
+      await tester.tap(find.byTooltip('Ещё'));
+      await tester.pumpAndSettle();
+      expect(find.text('Календарь занятости'), findsOneWidget);
+      expect(find.text('Планирование'), findsOneWidget);
+      await tester.tapAt(const Offset(10, 700));
+      await tester.pumpAndSettle();
       expect(find.textContaining('Оценка: 3 ч'), findsOneWidget);
       await tester.tap(find.byTooltip('Ещё'));
       await tester.pumpAndSettle();
