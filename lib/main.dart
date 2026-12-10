@@ -472,7 +472,26 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
               ? 'Проекты'
               : 'Мои проекты',
         ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(40),
+          child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+            for (final e in [(0, 'Задачи'), (1, 'База знаний'), (2, 'Покупки')])
+              TextButton(
+                onPressed: () => setState(() => tab = e.$1),
+                style: TextButton.styleFrom(
+                  foregroundColor: tab == e.$1
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+                child: Text(e.$2),
+              ),
+          ]),
+        ),
         actions: [
+          TextButton(
+            onPressed: c.busy || !c.ready ? null : createRecord,
+            child: Text(tab == 0 ? 'Задача' : tab == 1 ? 'Запись' : 'Список'),
+          ),
           IconButton(
             tooltip: c.syncing
                 ? (c.syncProgress ?? 'Синхронизация…')
@@ -964,7 +983,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
               const SizedBox(width: 8),
               Expanded(child: Text(c.syncProgress ?? 'Синхронизация…', style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis)),
             ] else
-              Expanded(child: Text('Записей: $total • В работе: $work • На сегодня: $todayCount • Сделано сегодня: $doneToday', style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis)),
+              Expanded(child: Text('Записей: $total • В работе сейчас: $work • На сегодня: $todayCount • Сделано сегодня: $doneToday', style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis)),
             Text('v$appVersion', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
           ]),
         ),

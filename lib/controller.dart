@@ -549,7 +549,7 @@ class AppController extends ChangeNotifier {
 
   /// Downloads the installer for this platform and checks its SHA-256.
   Future<File> downloadUpdate(UpdateManifest m) async {
-    final meta = m.files[platformKey];
+    final meta = m.files[platformKey] ?? (Platform.isWindows ? null : m.files['android']);
     if (meta == null) {
       throw StateError('В облаке нет установщика для этой платформы.');
     }
