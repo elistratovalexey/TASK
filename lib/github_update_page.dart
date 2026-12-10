@@ -31,7 +31,7 @@ class _GitHubUpdatePageState extends State<GitHubUpdatePage> {
   @override
   Widget build(BuildContext context) {
     final m = manifest;
-    final newer = m != null && compareVersions(m.version, appVersion) > 0;
+    final newer = m != null && _cmpVer(m.version, appVersion) > 0;
     return Scaffold(
       appBar: AppBar(title: const Text('Обновление через GitHub')),
       body: ListView(padding: const EdgeInsets.all(16), children: [
@@ -58,4 +58,15 @@ class _GitHubUpdatePageState extends State<GitHubUpdatePage> {
       ]),
     );
   }
+}
+
+int _cmpVer(String a, String b) {
+  final pa = a.split('.').map(int.parse).toList();
+  final pb = b.split('.').map(int.parse).toList();
+  for (var i = 0; i < 3; i++) {
+    final x = i < pa.length ? pa[i] : 0;
+    final y = i < pb.length ? pb[i] : 0;
+    if (x != y) return x.compareTo(y);
+  }
+  return 0;
 }
