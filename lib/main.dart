@@ -472,26 +472,6 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
             icon: const Icon(Icons.view_timeline_outlined),
           ),
           IconButton(
-            tooltip: 'Быстрая задача (Ctrl+Alt+N)',
-            onPressed: !c.ready ? null : _quickAdd,
-            icon: const Icon(Icons.bolt),
-          ),
-          IconButton(
-            tooltip: 'Командная палитра (Ctrl+K)',
-            onPressed: !c.ready ? null : _palette,
-            icon: const Icon(Icons.keyboard_command_key),
-          ),
-          IconButton(
-            tooltip: 'Обзор дня',
-            onPressed: !c.ready ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => TodayReviewPage(controller: c))),
-            icon: const Icon(Icons.today),
-          ),
-          IconButton(
-            tooltip: 'Kanban',
-            onPressed: !c.ready ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => KanbanPage(controller: c, onOpen: edit))),
-            icon: const Icon(Icons.view_kanban),
-          ),
-          IconButton(
             tooltip: 'Настройки',
             onPressed: c.busy || !c.ready ? null : settings,
             icon: const Icon(Icons.settings_outlined),
@@ -514,6 +494,14 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
                 Navigator.push(context, MaterialPageRoute(builder: (_) => IcsImportPage(controller: c)));
               } else if (v == 'weekly') {
                 Navigator.push(context, MaterialPageRoute(builder: (_) => WeeklyReviewPage(controller: c)));
+              } else if (v == 'quick') {
+                _quickAdd();
+              } else if (v == 'palette') {
+                _palette();
+              } else if (v == 'today_review') {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => TodayReviewPage(controller: c)));
+              } else if (v == 'kanban') {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => KanbanPage(controller: c, onOpen: edit)));
               } else if (v == 'calendar') {
                 Navigator.push(context, MaterialPageRoute(builder: (_) => CalendarSyncPage(controller: c)));
               } else if (v == 'github') {
@@ -521,6 +509,10 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
               }
             },
             itemBuilder: (_) => const [
+              PopupMenuItem(value: 'quick', child: ListTile(leading: Icon(Icons.bolt), title: Text('Быстрая задача (Ctrl+Alt+N)'))),
+              PopupMenuItem(value: 'palette', child: ListTile(leading: Icon(Icons.keyboard_command_key), title: Text('Командная палитра (Ctrl+K)'))),
+              PopupMenuItem(value: 'today_review', child: ListTile(leading: Icon(Icons.today), title: Text('Обзор дня'))),
+              PopupMenuItem(value: 'kanban', child: ListTile(leading: Icon(Icons.view_kanban), title: Text('Kanban'))),
               PopupMenuItem(value: 'excel', child: ListTile(leading: Icon(Icons.table_view_outlined), title: Text('Задачи в Excel на почту'))),
               PopupMenuItem(value: 'update', child: ListTile(leading: Icon(Icons.system_update_outlined), title: Text('Проверить обновление (облако)'))),
               PopupMenuItem(value: 'github', child: ListTile(leading: Icon(Icons.system_update_outlined), title: Text('Обновление через GitHub'))),
