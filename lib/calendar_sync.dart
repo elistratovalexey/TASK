@@ -72,3 +72,13 @@ class CalendarSync {
     return created;
   }
 }
+/// ICS одного события задачи (для CalDAV PUT).
+String eventIcs(Json t, {DateTime? now}) {
+  final n = now ?? DateTime.now();
+  final start = DateTime.parse(t['due']);
+  final end = start.add(Duration(minutes: (t['estimate'] as int?) ?? 60));
+  return 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//MoiProekty//1.5//RU\r\n'
+      'BEGIN:VEVENT\r\nUID:task-${t['id']}@moiproekty\r\nDTSTAMP:${_icsDate(n)}\r\n'
+      'DTSTART:${_icsDate(start)}\r\nDTEND:${_icsDate(end)}\r\n'
+      'SUMMARY:${_esc(t['title'] as String)}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n';
+}

@@ -49,6 +49,8 @@ import 'eisenhower.dart';
 import 'ics_import_page.dart';
 import 'weekly_review.dart';
 import 'calendar_sync_page.dart';
+import 'calendar_autosync.dart';
+import 'dart:async';
 import 'github_update_page.dart';
 import 'widget_sync.dart';
 
@@ -182,12 +184,14 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
   Set<String>? searchIds;
   int tab = 0;
   final knowledge = GlobalKey<KnowledgeViewState>();
+  Timer? _calTimer;
   final shopping = GlobalKey<ShoppingViewState>();
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    c.addListener(_scheduleCalSync);
     if (Platform.isWindows) {
       hotKeyManager.register(HotKey(key: LogicalKeyboardKey.keyK, modifiers: [HotKeyModifier.control]), keyDownHandler: (_) => _palette());
       hotKeyManager.register(HotKey(key: LogicalKeyboardKey.keyN, modifiers: [HotKeyModifier.control, HotKeyModifier.alt]), keyDownHandler: (_) => _quickAdd());
@@ -214,6 +218,8 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _calTimer?.cancel();
+    c.removeListener(_scheduleCalSync);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -341,6 +347,14 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
     context,
     MaterialPageRoute(builder: (_) => SettingsPage(controller: c)),
   );
+
+  void _scheduleCalSync() {
+    if (!(c.prefs.getBool('caldav_enabled') ?? false)) return;
+    _calTimer?.cancel();
+    _calTimer = Timer(const Duration(seconds: 20), () async {
+      try { await c.syncCalendarWithMail(); } catch (_) {}
+    });
+  }
 
   void _quickAdd() => showDialog(context: context, builder: (_) => QuickAddDialog(controller: c));
 

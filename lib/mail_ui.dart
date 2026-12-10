@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'cloud.dart';
 import 'controller.dart';
 import 'calendar_mail.dart';
+import 'calendar_autosync.dart';
 
 /// Popular IMAP servers. Every one of them needs an app password.
 const imapPresets = {
@@ -239,6 +240,35 @@ class _MailIntakePageState extends State<MailIntakePage> {
           },
           icon: const Icon(Icons.event_outlined),
           label: const Text('Выгрузить все задачи в календарь почты (.ics)'),
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Автосинхронизация с календарём Mail (CalDAV)'),
+          subtitle: const Text(
+            'Задачи со сроком сами появляются в календаре Mail и обновляются '
+            'при изменениях. Нужен пароль приложения «Календарь» '
+            '(Mail → Безопасность → Пароли для внешних приложений).',
+          ),
+          value: c.prefs.getBool('caldav_enabled') ?? false,
+          onChanged: working ? null : (v) async {
+            await c.prefs.setBool('caldav_enabled', v);
+            setState(() {});
+          },
+        ),
+        OutlinedButton.icon(
+          onPressed: working ? null : () async {
+            setState(() { working = true; status = null; });
+            try {
+              final msg = await c.syncCalendarWithMail();
+              if (mounted) setState(() => status = msg);
+            } catch (e) {
+              if (mounted) setState(() => status = 'Ошибка: $e');
+            } finally {
+              if (mounted) setState(() => working = false);
+            }
+          },
+          icon: const Icon(Icons.sync),
+          label: const Text('Синхронизировать календарь Mail сейчас'),
         ),
         if (working) const LinearProgressIndicator(),
         if (status != null)
