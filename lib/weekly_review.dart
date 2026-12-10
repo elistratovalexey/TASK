@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import 'controller.dart';
 import 'domain.dart';
-import 'planner.dart';
 import 'habits.dart';
 
 String weeklyReport(List<Json> tasks, List<Json> projects, {DateTime? now}) {

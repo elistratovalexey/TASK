@@ -3,7 +3,6 @@ library;
 
 import 'package:flutter/material.dart';
 import 'controller.dart';
-import 'domain.dart';
 import 'habits.dart';
 
 class HabitsPage extends StatefulWidget {

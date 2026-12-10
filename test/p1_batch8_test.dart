@@ -17,7 +17,7 @@ void main() {
     final t = {...base, 'due': '2026-12-01T10:30:00.000Z'};
     final r = rollover(t, DateTime(2026, 12, 5));
     expect(DateTime.parse(r['due']).toLocal().day, 5);
-    expect(DateTime.parse(r['due']).toLocal().hour, DateTime.parse(t['due']).toLocal().hour);
+    expect(DateTime.parse(r['due']).toLocal().hour, DateTime.parse(t['due'] as String).toLocal().hour);
     expect((r['dueHistory'] as List).isNotEmpty, true);
   });
   test('mit / waiting / overdue', () {

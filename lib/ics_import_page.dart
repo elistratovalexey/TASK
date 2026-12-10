@@ -4,7 +4,6 @@ library;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'controller.dart';
-import 'domain.dart';
 import 'ics.dart';
 
 class IcsImportPage extends StatefulWidget {

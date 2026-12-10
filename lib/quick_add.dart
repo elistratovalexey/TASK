@@ -80,8 +80,11 @@ QuickAddResult parseQuickAdd(String input, {DateTime? now}) {
     mm = int.parse(tm[2]!);
     s = s.replaceRange(tm.start, tm.end, ' ');
   }
-  if (due != null && hh != null) due = DateTime(due.year, due.month, due.day, hh, mm);
-  if (due == null && hh != null) due = DateTime(n.year, n.month, n.day, hh, mm);
+  if (hh != null && mm != null) {
+    due = due == null
+        ? DateTime(n.year, n.month, n.day, hh, mm)
+        : DateTime(due.year, due.month, due.day, hh, mm);
+  }
   return QuickAddResult(s.replaceAll(RegExp(r'\s+'), ' ').trim(), due, estimate, priority, tags, project);
 }
 
