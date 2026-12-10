@@ -46,7 +46,7 @@ QuickAddResult parseQuickAdd(String input, {DateTime? now}) {
     return ' ';
   });
   int? estimate;
-  s = s.replaceAllMapped(RegExp(r'(\d+(?:[.,]\d+)?)\s*(мин|минут|ч|час|часов|д|день|дней)\b', caseSensitive: false), (m) {
+  s = s.replaceAllMapped(RegExp(r'(\d+(?:[.,]\d+)?)\s*(минут|мин|часов|час|ч|дней|день|д)(?![а-яё])', caseSensitive: false), (m) {
     final v = double.parse(m[1]!.replaceAll(',', '.'));
     final u = m[2]!.toLowerCase();
     estimate = u.startsWith('мин') ? v.round() : u.startsWith('ч') ? (v * 60).round() : (v * 480).round();
@@ -59,7 +59,7 @@ QuickAddResult parseQuickAdd(String input, {DateTime? now}) {
   });
   DateTime? due;
   for (final e in {'сегодня': 0, 'завтра': 1, 'послезавтра': 2}.entries) {
-    final re = RegExp('\\b${e.key}\\b', caseSensitive: false);
+    final re = RegExp('(?<![\\wа-яё])${e.key}(?![\\wа-яё])', caseSensitive: false);
     if (re.hasMatch(s)) {
       due = DateTime(n.year, n.month, n.day + e.value);
       s = s.replaceAll(re, ' ');

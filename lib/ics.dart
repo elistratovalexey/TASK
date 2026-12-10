@@ -25,7 +25,7 @@ List<Map<String, dynamic>> parseIcs(String text) {
     final i = line.indexOf(':');
     if (i < 0) continue;
     final key = line.substring(0, i).split(';').first.toUpperCase();
-    final val = line.substring(i + 1);
+    final val = line.substring(i + 1).replaceAll('\\,', ',').replaceAll('\\;', ';').replaceAll('\\n', '\n').replaceAll('\\\\', '\\');
     switch (key) {
       case 'SUMMARY': cur['summary'] = val; break;
       case 'DESCRIPTION': cur['description'] = val; break;

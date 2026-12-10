@@ -28,7 +28,7 @@ jobs:
           s = re.sub(r'msix_version: .*', f'msix_version: {new}.{bn}', s, flags=re.M)
           open('pubspec.yaml', 'w').write(s)
           v = open('lib/version.dart').read()
-          v = re.sub(r"const appVersion = '.*'", f"const appVersion = '{new}'", v)
+          v = re.sub(r"const (?:String )?appVersion = '.*'", f"const appVersion = '{new}'", v)
           open('lib/version.dart', 'w').write(v)
           with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
               f.write(f'version={new}\nbuild={bn}\n')
