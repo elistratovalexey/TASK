@@ -357,7 +357,7 @@ void main() {
         await (Platform.isWindows ? msix : apk).readAsBytes(),
       );
       // Corrupted blob in the cloud is rejected.
-      cloud.blobs[m.files[platformKey]!['sha256']] = [9, 9, 9];
+      cloud.blobs[(m.files[platformKey] ?? m.files['android'])!['sha256']] = [9, 9, 9];
       await expectLater(c.downloadUpdate(m), throwsStateError);
       await expectLater(
         c.publishUpdate(apk: apk, version: '1.1'),

@@ -407,6 +407,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final narrow = MediaQuery.sizeOf(context).width < 430;
     final projects = c.data.visible('project');
     final tree = ProjectTree(projects);
     final selected = tree.byId.containsKey(projectId) ? projectId : '';
@@ -476,14 +477,16 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
           preferredSize: const Size.fromHeight(40),
           child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
             for (final e in [(0, 'Задачи'), (1, 'База знаний'), (2, 'Покупки')])
-              TextButton(
+              Expanded(
+                child: TextButton(
                 onPressed: () => setState(() => tab = e.$1),
                 style: TextButton.styleFrom(
                   foregroundColor: tab == e.$1
                       ? Theme.of(context).colorScheme.primary
                       : Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
-                child: Text(e.$2),
+                child: Text(e.$2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+              ),
               ),
           ]),
         ),
@@ -518,6 +521,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
                         : null,
                   ),
           ),
+          if (!narrow)
           IconButton(
             tooltip: 'Календарь занятости',
             onPressed: !c.ready
@@ -537,6 +541,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
                   ),
             icon: const Icon(Icons.calendar_month_outlined),
           ),
+          if (!narrow)
           IconButton(
             tooltip: 'Планирование',
             onPressed: !c.ready ? null : planning,
@@ -547,11 +552,13 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
             onPressed: c.busy || !c.ready ? null : createRecord,
             icon: const Icon(Icons.add),
           ),
+          if (!narrow)
           IconButton(
             tooltip: 'Настройки',
             onPressed: c.busy || !c.ready ? null : settings,
             icon: const Icon(Icons.settings_outlined),
           ),
+          if (!narrow)
           IconButton(
             tooltip: 'Новое в 1.4',
             onPressed: !c.ready ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => FeaturesPage(controller: c))),            icon: const Icon(Icons.auto_awesome),
@@ -560,7 +567,15 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
             tooltip: 'Ещё',
             enabled: c.ready,
             onSelected: (v) {
-              if (v == 'excel' || v == 'update') {
+              if (v == 'cal') {
+                showDialog<void>(context: context, builder: (_) => CalendarDialog(controller: c, onOpen: (t) async { final fresh = c.data.visible('task').where((x) => x['id'] == t['id']).firstOrNull; if (fresh != null) await edit(fresh); }));
+              } else if (v == 'plan') {
+                planning();
+              } else if (v == 'settings') {
+                settings();
+              } else if (v == 'features') {
+                Navigator.push(context, MaterialPageRoute(builder: (_) => FeaturesPage(controller: c)));
+              } else if (v == 'excel' || v == 'update') {
                 showDialog<void>(context: context, builder: (_) => v == 'excel' ? ExportDialog(controller: c) : UpdateDialog(controller: c));
               } else if (v == 'habits') {
                 Navigator.push(context, MaterialPageRoute(builder: (_) => HabitsPage(controller: c)));
@@ -585,6 +600,10 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
               }
             },
             itemBuilder: (_) => const [
+              PopupMenuItem(value: 'cal', child: ListTile(leading: Icon(Icons.calendar_month_outlined), title: Text('Календарь занятости'))),
+              PopupMenuItem(value: 'plan', child: ListTile(leading: Icon(Icons.view_timeline_outlined), title: Text('Планирование'))),
+              PopupMenuItem(value: 'settings', child: ListTile(leading: Icon(Icons.settings_outlined), title: Text('Настройки'))),
+              PopupMenuItem(value: 'features', child: ListTile(leading: Icon(Icons.auto_awesome), title: Text('Новое в 1.4'))),
               PopupMenuItem(value: 'quick', child: ListTile(leading: Icon(Icons.bolt), title: Text('Быстрая задача (Ctrl+Alt+N)'))),
               PopupMenuItem(value: 'palette', child: ListTile(leading: Icon(Icons.keyboard_command_key), title: Text('Командная палитра (Ctrl+K)'))),
               PopupMenuItem(value: 'today_review', child: ListTile(leading: Icon(Icons.today), title: Text('Обзор дня'))),
@@ -983,7 +1002,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
               const SizedBox(width: 8),
               Expanded(child: Text(c.syncProgress ?? 'Синхронизация…', style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis)),
             ] else
-              Expanded(child: Text('Записей: $total • В работе сейчас: $work • На сегодня: $todayCount • Сделано сегодня: $doneToday', style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis)),
+              Expanded(child: Text('Записей: $total • Активных: $work • На сегодня: $todayCount • Сделано сегодня: $doneToday', style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis)),
             Text('v$appVersion', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
           ]),
         ),
