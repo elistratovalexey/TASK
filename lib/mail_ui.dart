@@ -249,7 +249,7 @@ class _MailIntakePageState extends State<MailIntakePage> {
             'при изменениях. Нужен пароль приложения «Календарь» '
             '(Mail → Безопасность → Пароли для внешних приложений).',
           ),
-          value: c.prefs.getBool('caldav_enabled') ?? false,
+          value: c.prefs.getBool('caldav_enabled') ?? ((c.prefs.getString('intake_user') ?? '').isNotEmpty),
           onChanged: working ? null : (v) async {
             await c.prefs.setBool('caldav_enabled', v);
             setState(() {});

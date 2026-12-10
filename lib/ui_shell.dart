@@ -56,7 +56,9 @@ class ProjectsSidebar extends StatefulWidget {
   final ValueChanged<String> onProjectMenu;
   final void Function(String name, String query) onApplyView;
   final ValueChanged<String> onDeleteView;
-  const ProjectsSidebar({super.key, required this.c, required this.tab, required this.selectedId, required this.onSelect, required this.project, required this.filter, required this.onProject, required this.onFilter, required this.personId, required this.onPerson, required this.onCreateProject, required this.onProjectMenu, required this.onApplyView, required this.onDeleteView});
+  final ValueChanged<int> onTab;
+  final VoidCallback onCreateRecord;
+  const ProjectsSidebar({super.key, required this.c, required this.tab, required this.onTab, required this.onCreateRecord, required this.selectedId, required this.onSelect, required this.project, required this.filter, required this.onProject, required this.onFilter, required this.personId, required this.onPerson, required this.onCreateProject, required this.onProjectMenu, required this.onApplyView, required this.onDeleteView});
   @override
   State<ProjectsSidebar> createState() => _ProjectsSidebarState();
 }
@@ -137,6 +139,19 @@ class _ProjectsSidebarState extends State<ProjectsSidebar> {
         subtitle: const Text('elistratov.alexey', style: TextStyle(fontSize: 11)),
       ),
       const Divider(),
+      Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+        IconButton(tooltip: 'Задачи', isSelected: widget.tab == 0, onPressed: () => widget.onTab(0), icon: const Icon(Icons.checklist_outlined)),
+        IconButton(tooltip: 'База знаний', isSelected: widget.tab == 1, onPressed: () => widget.onTab(1), icon: const Icon(Icons.menu_book_outlined)),
+        IconButton(tooltip: 'Покупки', isSelected: widget.tab == 2, onPressed: () => widget.onTab(2), icon: const Icon(Icons.shopping_cart_outlined)),
+      ]),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+        child: OutlinedButton.icon(
+          onPressed: widget.tab == 0 ? widget.onCreateProject : widget.onCreateRecord,
+          icon: Icon(widget.tab == 0 ? Icons.create_new_folder_outlined : Icons.add),
+          label: Text(widget.tab == 0 ? 'Создать проект' : widget.tab == 1 ? 'Новая запись' : 'Новый список'),
+        ),
+      ),
       if (widget.tab == 0) ...[
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
@@ -151,10 +166,6 @@ class _ProjectsSidebarState extends State<ProjectsSidebar> {
             ],
             onChanged: (v) => widget.onPerson(v ?? ''),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
-          child: OutlinedButton.icon(onPressed: widget.onCreateProject, icon: const Icon(Icons.create_new_folder_outlined), label: const Text('Создать проект')),
         ),
         ListTile(
           dense: true,

@@ -40,6 +40,7 @@ import 'attachments_ui.dart';
 import 'storage.dart';
 import 'ui_common.dart';
 import 'ui_themes.dart';
+import 'version.dart';
 import 'ui_shell.dart';
 import 'quick_add.dart';
 import 'command_palette.dart';
@@ -346,10 +347,12 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
   );
 
   void _scheduleCalSync() {
-    if (!(c.prefs.getBool('caldav_enabled') ?? false)) return;
+    final on = c.prefs.getBool('caldav_enabled') ?? ((c.prefs.getString('intake_user') ?? '').isNotEmpty);
+    if (!on) return;
     _calTimer?.cancel();
     _calTimer = Timer(const Duration(seconds: 20), () async {
       try { await c.syncCalendarWithMail(); } catch (_) {}
+      try { await c.sendIcsToMail(); } catch (_) {}
     });
   }
 
@@ -457,7 +460,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
           return ad.compareTo(bd);
         });
     return Scaffold(
-      drawer: Drawer(child: ProjectsSidebar(c: c, tab: tab, selectedId: readId, onSelect: (id) => setState(() => readId = id), onApplyView: applySavedView, onDeleteView: deleteSavedView, project: projectId, filter: filter, personId: personId, onPerson: (v) => setState(() => personId = v), onCreateProject: project, onProjectMenu: projectMenu, onProject: (v) { setState(() => projectId = v); Navigator.pop(context); }, onFilter: (v) { setState(() => filter = v); Navigator.pop(context); })),
+      drawer: Drawer(child: ProjectsSidebar(c: c, tab: tab, onTab: (v) => setState(() => tab = v), onCreateRecord: createRecord, selectedId: readId, onSelect: (id) => setState(() => readId = id), onApplyView: applySavedView, onDeleteView: deleteSavedView, project: projectId, filter: filter, personId: personId, onPerson: (v) => setState(() => personId = v), onCreateProject: project, onProjectMenu: projectMenu, onProject: (v) { setState(() => projectId = v); Navigator.pop(context); }, onFilter: (v) { setState(() => filter = v); Navigator.pop(context); })),
       appBar: AppBar(
         title: Text(
           tab == 2
@@ -518,6 +521,11 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
             tooltip: 'Планирование',
             onPressed: !c.ready ? null : planning,
             icon: const Icon(Icons.view_timeline_outlined),
+          ),
+          IconButton(
+            tooltip: tab == 0 ? 'Новая задача' : tab == 1 ? 'Новая запись' : 'Новый список',
+            onPressed: c.busy || !c.ready ? null : createRecord,
+            icon: const Icon(Icons.add),
           ),
           IconButton(
             tooltip: 'Настройки',
@@ -591,16 +599,24 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
                       : null;
               if (content != null) {
                 if (!wide) return content;
-                final readNote = c.data.visible('note').where((n) => n['id'] == readNoteId).toList();
-                final readList = c.data.visible('purchase_list').where((l) => l['id'] == readListId).toList();
+                final notes = c.data.visible('note');
+                final lists = c.data.visible('purchase_list');
+                final noteId = readNoteId.isNotEmpty ? readNoteId : (notes.isEmpty ? '' : notes.first['id'] as String);
+                final listId = readListId.isNotEmpty ? readListId : (lists.isEmpty ? '' : lists.first['id'] as String);
+                final readNote = notes.where((n) => n['id'] == noteId).toList();
+                final readList = lists.where((l) => l['id'] == listId).toList();
                 return Row(children: [
                   UiRail(tab: tab, onTab: (v) => setState(() => tab = v), onThemes: settings),
-                  SizedBox(width: 250, child: ProjectsSidebar(c: c, tab: tab, selectedId: tab == 1 ? readNoteId : readListId, onSelect: (id) => setState(() { if (tab == 1) readNoteId = id; else readListId = id; }), project: projectId, filter: filter, personId: personId, onPerson: (v) => setState(() => personId = v), onCreateProject: project, onProjectMenu: projectMenu, onApplyView: applySavedView, onDeleteView: deleteSavedView, onProject: (v) => setState(() => projectId = v), onFilter: (v) => setState(() => filter = v))),
+                  SizedBox(width: 250, child: ProjectsSidebar(c: c, tab: tab, onTab: (v) => setState(() => tab = v), onCreateRecord: createRecord, selectedId: tab == 1 ? noteId : listId, onSelect: (id) => setState(() { if (tab == 1) readNoteId = id; else readListId = id; }), project: projectId, filter: filter, personId: personId, onPerson: (v) => setState(() => personId = v), onCreateProject: project, onProjectMenu: projectMenu, onApplyView: applySavedView, onDeleteView: deleteSavedView, onProject: (v) => setState(() => projectId = v), onFilter: (v) => setState(() => filter = v))),
                   Expanded(child: content),
                   if (tab == 1 && readNote.isNotEmpty)
                     SizedBox(width: 420, child: NoteReadPane(c: c, note: readNote.first, onClose: () => setState(() => readNoteId = ''))),
                   if (tab == 2 && readList.isNotEmpty)
                     SizedBox(width: 420, child: ListReadPane(c: c, list: readList.first, onClose: () => setState(() => readListId = ''))),
+                  if (tab == 1 && readNote.isEmpty)
+                    SizedBox(width: 420, child: Container(color: Theme.of(context).colorScheme.surface, child: const Center(child: Text('Записей нет — создайте первую кнопкой «+»')))),
+                  if (tab == 2 && readList.isEmpty)
+                    SizedBox(width: 420, child: Container(color: Theme.of(context).colorScheme.surface, child: const Center(child: Text('Списков нет — создайте первый кнопкой «+»')))),
                 ]);
               }
               final list = Center(
@@ -903,53 +919,55 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
               final readTask = c.data.visible('task').where((t) => t['id'] == readId).toList();
               return Row(children: [
                 UiRail(tab: tab, onTab: (v) => setState(() => tab = v), onThemes: settings),
-                SizedBox(width: 250, child: ProjectsSidebar(c: c, tab: tab, selectedId: readId, onSelect: (id) => setState(() => readId = id), onApplyView: applySavedView, onDeleteView: deleteSavedView, project: projectId, filter: filter, personId: personId, onPerson: (v) => setState(() => personId = v), onCreateProject: project, onProjectMenu: projectMenu, onProject: (v) => setState(() => projectId = v), onFilter: (v) => setState(() => filter = v))),
+                SizedBox(width: 250, child: ProjectsSidebar(c: c, tab: tab, onTab: (v) => setState(() => tab = v), onCreateRecord: createRecord, selectedId: readId, onSelect: (id) => setState(() => readId = id), onApplyView: applySavedView, onDeleteView: deleteSavedView, project: projectId, filter: filter, personId: personId, onPerson: (v) => setState(() => personId = v), onCreateProject: project, onProjectMenu: projectMenu, onProject: (v) => setState(() => projectId = v), onFilter: (v) => setState(() => filter = v))),
                 Expanded(child: list),
                 if (readTask.isNotEmpty)
                   SizedBox(width: 420, child: TaskReadPane(c: c, task: readTask.first, onEdit: () => edit(readTask.first), onClose: () => setState(() => readId = ''))),
               ]);
             }),
-      bottomNavigationBar: !c.ready || c.fatal != null
-          ? null
-          : NavigationBar(
-              selectedIndex: tab,
-              height: 64,
-              onDestinationSelected: (v) => setState(() => tab = v),
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.checklist_outlined),
-                  selectedIcon: Icon(Icons.checklist),
-                  label: 'Задачи',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.menu_book_outlined),
-                  selectedIcon: Icon(Icons.menu_book),
-                  label: 'База знаний',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.shopping_cart_outlined),
-                  selectedIcon: Icon(Icons.shopping_cart),
-                  label: 'Покупки',
-                ),
-              ],
-            ),
-      floatingActionButton: !c.ready || c.busy
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: tab == 0
-                  ? edit
-                  : tab == 1
-                  ? () => knowledge.currentState?.open()
-                  : () => shopping.currentState?.open(),
-              icon: const Icon(Icons.add),
-              label: Text(
-                tab == 0
-                    ? 'Задача'
-                    : tab == 1
-                    ? 'Запись'
-                    : 'Список',
-              ),
-            ),
+      bottomNavigationBar: _statusBar(),
+    );
+  }
+
+  void createRecord() {
+    if (tab == 1) {
+      knowledge.currentState?.open();
+    } else if (tab == 2) {
+      shopping.currentState?.open();
+    } else {
+      edit();
+    }
+  }
+
+  Widget _statusBar() {
+    final tasks = c.data.visible('task');
+    final now = DateTime.now();
+    bool isToday(String? iso) {
+      if (iso == null) return false;
+      final d = DateTime.parse(iso).toLocal();
+      return d.year == now.year && d.month == now.month && d.day == now.day;
+    }
+    final total = tasks.length + c.data.visible('note').length + c.data.visible('purchase_list').length;
+    final work = tasks.where((t) => t['done'] != true).length;
+    final todayCount = tasks.where((t) => isToday(t['due'] as String?)).length;
+    final doneToday = tasks.where((t) => t['done'] == true && isToday(t['finishedAt'] as String?)).length;
+    return Container(
+      color: Theme.of(context).colorScheme.surfaceContainer,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        SizedBox(height: 2, child: c.syncing ? const LinearProgressIndicator(minHeight: 2) : const SizedBox.shrink()),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          child: Row(children: [
+            if (c.syncing) ...[
+              const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2)),
+              const SizedBox(width: 8),
+              Expanded(child: Text(c.syncProgress ?? 'Синхронизация…', style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis)),
+            ] else
+              Expanded(child: Text('Записей: $total • В работе: $work • На сегодня: $todayCount • Сделано сегодня: $doneToday', style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis)),
+            Text('v$appVersion', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+          ]),
+        ),
+      ]),
     );
   }
 

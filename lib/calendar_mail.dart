@@ -10,7 +10,7 @@ import 'controller.dart';
 
 extension CalendarMail on AppController {
   Future<String> sendIcsToMail({String? to}) async {
-    var recipient = to ?? prefs.getString('export_to') ?? '';
+    var recipient = to ?? prefs.getString('intake_user') ?? prefs.getString('export_to') ?? '';
     if (recipient.isEmpty) {
       final s = (prefs.getString('intake_senders') ?? '')
           .split(RegExp(r'[\s,;]+'))
