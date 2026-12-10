@@ -866,7 +866,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
               final readTask = c.data.visible('task').where((t) => t['id'] == readId).toList();
               return Row(children: [
                 UiRail(tab: tab, onTab: (v) => setState(() => tab = v), onThemes: settings),
-                SizedBox(width: 250, child: ProjectsSidebar(c: c, project: projectId, filter: filter, onProject: (v) => setState(() => projectId = v), onFilter: (v) => setState(() => filter = v))),
+                SizedBox(width: 250, child: ProjectsSidebar(c: c, project: projectId, filter: filter, personId: personId, onPerson: (v) => setState(() => personId = v), onCreateProject: project, onProjectMenu: projectMenu, onProject: (v) => setState(() => projectId = v), onFilter: (v) => setState(() => filter = v))),
                 Expanded(child: list),
                 if (readTask.isNotEmpty)
                   SizedBox(width: 420, child: TaskReadPane(c: c, task: readTask.first, onEdit: () => edit(readTask.first), onClose: () => setState(() => readId = ''))),
