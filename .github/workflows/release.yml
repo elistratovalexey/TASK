@@ -109,13 +109,19 @@ jobs:
           cp -r build/linux/x64/release/bundle/* deb/opt/moi-proekty/
           printf '#!/bin/sh\nexec /opt/moi-proekty/%s "$@"\n' "$BIN" > deb/usr/local/bin/moi-proekty
           chmod 755 deb/usr/local/bin/moi-proekty
+          mkdir -p deb/usr/share/icons/hicolor/192x192/apps
+          cp android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png deb/usr/share/icons/hicolor/192x192/apps/moi-proekty.png
           cat > deb/usr/share/applications/moi-proekty.desktop <<EOF
           [Desktop Entry]
           Name=Мои проекты
+          Comment=Личный менеджер проектов и задач
           Exec=/usr/local/bin/moi-proekty
+          Icon=moi-proekty
+          StartupWMClass=ru.local.projectmanager.project_reminders
           Type=Application
           Categories=Office;ProjectManagement;
           Terminal=false
+          Keywords=tasks;projects;задачи;проекты;
           EOF
           cat > deb/DEBIAN/control <<EOF
           Package: moi-proekty
@@ -127,7 +133,9 @@ jobs:
           Maintainer: Alex Elistratov <elistratov.alexey@gmail.com>
           Description: Personal project task manager
           EOF
-          dpkg-deb --build deb "out/moi-proekty_${V}_amd64.deb"
+          printf '#!/bin/sh\nupdate-desktop-database /usr/share/applications >/dev/null 2>&1 || true\ngtk-update-icon-cache -f /usr/share/icons/hicolor >/dev/null 2>&1 || true\n' > deb/DEBIAN/postinst
+          chmod 755 deb/DEBIAN/postinst
+          dpkg-deb --build deb "out/moi-proekty_${V}_amd64.deb
       - uses: actions/upload-artifact@v4
         with: { name: release-linux, path: out/ }
   build-windows:
@@ -169,6 +177,20 @@ jobs:
       - uses: subosito/flutter-action@v2
         with: { version: '3.47.7', cache: true }
       - run: flutter pub get
+      - name: Prepare stable Android signing
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          K_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          K_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > android/app/keystore.jks
+            printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=keystore.jks\n' "$KS_PASS" "$K_PASS" "$K_ALIAS" > android/key.properties
+            echo "stable signing configured"
+          else
+            echo "WARNING: no ANDROID_KEYSTORE_BASE64 secret; APK signed per-run (updates will fail)"
+          fi
       - name: Build Android
         run: |
           flutter build apk --release
