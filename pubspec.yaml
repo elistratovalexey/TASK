@@ -39,6 +39,7 @@ dependencies:
   mobile_scanner: ^5.1.1
   pdf: ^3.11.1
   printing: ^5.13.1
+  pdfx: ^2.6.0
   # image 4.11.0 требует decodeLazy, отсутствующий в archive 4.0.9;
   # 4.10.1 совместим с archive 4.x (см. конфликт pdf->image->archive).
   image: 4.10.1

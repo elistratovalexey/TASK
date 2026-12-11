@@ -4,15 +4,15 @@ library;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
 import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
-import 'package:printing/printing.dart';
+import 'package:pdfx/pdfx.dart';
 import 'package:xml/xml.dart';
 
 import 'controller.dart';
+import 'domain.dart';
 
 class AttachmentPreview extends StatelessWidget {
   final AppController c;
@@ -42,18 +42,6 @@ class AttachmentPreview extends StatelessWidget {
   Future<File> resolve() async {
     if (await c.files.available(attachment)) return c.files.file(attachment);
     return c.fetchAttachment(attachment);
-  }
-
-  Future<Uint8List?> pdfPreview(File f) async {
-    try {
-      final bytes = await f.readAsBytes();
-      await for (final r in Printing.rasterPdf(bytes, dpi: 96)) {
-        final img = await r.toImage();
-        final bd = await img.toByteData(format: ui.ImageByteFormat.png);
-        if (bd != null) return bd.buffer.asUint8List();
-      }
-    } catch (_) {}
-    return null;
   }
 
   Future<String> docText(File f) async {
@@ -116,7 +104,7 @@ class AttachmentPreview extends StatelessWidget {
     }
   }
 
-  Widget fallback(String text) => Container(
+  Widget fallback(BuildContext context, String text) => Container(
         width: double.infinity,
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(10)),
@@ -162,7 +150,7 @@ class AttachmentPreview extends StatelessWidget {
           future: resolve(),
           builder: (context, snap) {
             if (snap.connectionState != ConnectionState.done) return loading();
-            if (snap.hasError || !snap.hasData) return fallback('Файл добавлен на другом устройстве. Подключите облако и нажмите «Открыть файл».');
+            if (snap.hasError || !snap.hasData) return fallback(context, 'Файл добавлен на другом устройстве. Подключите облако и нажмите «Открыть файл».');
             final f = snap.data!;
             if (isImage) {
               return ClipRRect(
@@ -173,35 +161,19 @@ class AttachmentPreview extends StatelessWidget {
                     f,
                     width: double.infinity,
                     fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => fallback('Не удалось прочитать изображение.'),
+                    errorBuilder: (_, _, _) => fallback(context, 'Не удалось прочитать изображение.'),
                   ),
                 ),
               );
             }
-            if (isPdf) {
-              return FutureBuilder<Uint8List?>(
-                future: pdfPreview(f),
-                builder: (context, ps) {
-                  if (ps.connectionState != ConnectionState.done) return loading();
-                  final bytes = ps.data;
-                  if (bytes == null) return fallback('PDF-документ. Нажмите «Открыть файл», чтобы просмотреть целиком.');
-                  return ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 340),
-                      child: Image.memory(bytes, width: double.infinity, fit: BoxFit.contain),
-                    ),
-                  );
-                },
-              );
-            }
+            if (isPdf) return PdfPreviewBox(file: f, fallback: (t) => fallback(context, t));
             if (isDoc) {
               return FutureBuilder<String>(
                 future: docText(f),
                 builder: (context, ds) {
                   if (ds.connectionState != ConnectionState.done) return loading();
                   final t = (ds.data ?? '').trim();
-                  if (t.isEmpty) return fallback('Документ Word. Нажмите «Открыть файл», чтобы просмотреть целиком.');
+                  if (t.isEmpty) return fallback(context, 'Документ Word. Нажмите «Открыть файл», чтобы просмотреть целиком.');
                   return Container(
                     width: double.infinity,
                     constraints: const BoxConstraints(maxHeight: 260),
@@ -218,7 +190,8 @@ class AttachmentPreview extends StatelessWidget {
                 builder: (context, xs) {
                   if (xs.connectionState != ConnectionState.done) return loading();
                   final rows = xs.data ?? [];
-                  if (rows.isEmpty) return fallback('Таблица Excel. Нажмите «Открыть файл», чтобы просмотреть целиком.');
+                  if (rows.isEmpty) return fallback(context, 'Таблица Excel. Нажмите «Открыть файл», чтобы просмотреть целиком.');
+                  final cols = rows.first.isEmpty ? 1 : rows.first.length;
                   return Container(
                     width: double.infinity,
                     constraints: const BoxConstraints(maxHeight: 260),
@@ -231,13 +204,13 @@ class AttachmentPreview extends StatelessWidget {
                           dataRowMinHeight: 26,
                           dataRowMaxHeight: 40,
                           columns: [
-                            for (var i = 0; i < (rows.first.isEmpty ? 1 : rows.first.length); i++)
+                            for (var i = 0; i < cols; i++)
                               DataColumn(label: Text(String.fromCharCode(65 + i), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
                           ],
                           rows: [
                             for (final r in rows.skip(1))
                               DataRow(cells: [
-                                for (var i = 0; i < (rows.first.isEmpty ? 1 : rows.first.length); i++)
+                                for (var i = 0; i < cols; i++)
                                   DataCell(Text(i < r.length ? r[i] : '', style: const TextStyle(fontSize: 11))),
                               ]),
                           ],
@@ -248,10 +221,54 @@ class AttachmentPreview extends StatelessWidget {
                 },
               );
             }
-            return fallback('Файл готов к открытию во внешнем приложении.');
+            return fallback(context, 'Файл готов к открытию во внешнем приложении.');
           },
         ),
       ]),
+    );
+  }
+}
+
+class PdfPreviewBox extends StatefulWidget {
+  final File file;
+  final Widget Function(String) fallback;
+  const PdfPreviewBox({super.key, required this.file, required this.fallback});
+  @override
+  State<PdfPreviewBox> createState() => _PdfPreviewBoxState();
+}
+
+class _PdfPreviewBoxState extends State<PdfPreviewBox> {
+  PdfController? controller;
+  String? error;
+  @override
+  void initState() {
+    super.initState();
+    () async {
+      try {
+        final bytes = await widget.file.readAsBytes();
+        final doc = await PdfDocument.openData(bytes);
+        if (!mounted) return;
+        setState(() => controller = PdfController(document: doc));
+      } catch (_) {
+        if (mounted) setState(() => error = 'PDF-документ. Нажмите «Открыть файл», чтобы просмотреть целиком.');
+      }
+    }();
+  }
+  @override
+  void dispose() {
+    controller?.dispose();
+    super.dispose();
+  }
+  @override
+  Widget build(BuildContext context) {
+    if (error != null) return widget.fallback(error!);
+    final ctl = controller;
+    if (ctl == null) {
+      return const SizedBox(height: 120, child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))));
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(10),
+      child: SizedBox(height: 340, child: PdfViewPinch(controller: ctl)),
     );
   }
 }
