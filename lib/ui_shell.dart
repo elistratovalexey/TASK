@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'attachment_preview.dart';
 import 'controller.dart';
 import 'domain.dart';
 import 'people.dart';
@@ -296,6 +297,12 @@ class TaskReadPane extends StatelessWidget {
             const SizedBox(height: 6),
             Container(width: double.infinity, padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: cs.surfaceContainerHigh, borderRadius: BorderRadius.circular(12)), child: Text(task['notes'] as String, style: const TextStyle(fontSize: 13, height: 1.6))),
           ],
+          if (((task['attachments'] as List?) ?? const []).isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text('Файлы', style: Theme.of(context).textTheme.labelSmall),
+            for (final a in (task['attachments'] as List))
+              Padding(padding: const EdgeInsets.only(top: 8), child: AttachmentPreview(c: c, attachment: a)),
+          ],
         ])),
       ]),
     );
@@ -348,7 +355,7 @@ class NoteReadPane extends StatelessWidget {
             const SizedBox(height: 16),
             Text('Файлы', style: Theme.of(context).textTheme.labelSmall),
             for (final a in files)
-              ListTile(dense: true, contentPadding: EdgeInsets.zero, leading: const Icon(Icons.attach_file, size: 18), title: Text(a['name'] as String, style: const TextStyle(fontSize: 13))),
+              Padding(padding: const EdgeInsets.only(top: 8), child: AttachmentPreview(c: c, attachment: a)),
           ],
         ])),
       ]),
