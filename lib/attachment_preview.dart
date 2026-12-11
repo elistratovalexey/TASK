@@ -3,7 +3,6 @@ library;
 
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
@@ -238,7 +237,7 @@ class PdfPreviewBox extends StatefulWidget {
 }
 
 class _PdfPreviewBoxState extends State<PdfPreviewBox> {
-  PdfController? controller;
+  PdfControllerPinch? controller;
   String? error;
   @override
   void initState() {
@@ -246,9 +245,8 @@ class _PdfPreviewBoxState extends State<PdfPreviewBox> {
     () async {
       try {
         final bytes = await widget.file.readAsBytes();
-        final doc = await PdfDocument.openData(bytes);
         if (!mounted) return;
-        setState(() => controller = PdfController(document: doc));
+        setState(() => controller = PdfControllerPinch(document: PdfDocument.openData(bytes)));
       } catch (_) {
         if (mounted) setState(() => error = 'PDF-документ. Нажмите «Открыть файл», чтобы просмотреть целиком.');
       }
