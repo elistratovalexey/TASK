@@ -197,11 +197,30 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-read-only: false
+      - name: Gradle mirrors (avoid Maven Central 429)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/mirrors.gradle <<'GRADLE'
+          allprojects {
+              buildscript {
+                  repositories {
+                      maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
+                      maven { url 'https://maven.aliyun.com/repository/public' }
+                      maven { url 'https://maven.aliyun.com/repository/google' }
+                  }
+              }
+              repositories {
+                  maven { url 'https://maven.aliyun.com/repository/public' }
+                  maven { url 'https://maven.aliyun.com/repository/google' }
+              }
+          }
+          GRADLE
+          echo "gradle mirrors installed"
       - name: Build Android
         run: |
           ok=0
           for i in 1 2 3 4; do
-            if flutter build apk --release && flutter build appbundle --release; then ok=1; break; fi
+            if flutter build apk --release --android-skip-build-dependency-validation && flutter build appbundle --release --android-skip-build-dependency-validation; then ok=1; break; fi
             echo "Gradle network/rate-limit (429): retry $i, waiting 90s"
             sleep 90
           done
