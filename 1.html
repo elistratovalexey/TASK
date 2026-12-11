@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="graphite">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Мои проекты — почтовый стиль</title>
+<style>
+:root{
+  --rail:#101216; --bg:#16181d; --side:#1b1e24; --surface:#20242b; --surface2:#262b33;
+  --line:#2e343d; --line2:#3a414c; --ink:#e8eaed; --ink2:#aeb6bf; --ink3:#7d8590;
+  --acc:#3d8bfd; --acc-ink:#ffffff; --sel:rgba(61,139,253,.16);
+  --danger:#ef5350; --warn:#f5b83d; --ok:#34d399; --info:#60a5fa; --mag:#e879f9; --amber:#f59e0b;
+  --scale:1; --rowpad:10px; --radius:8px;
+}
+html[data-theme="light"]{ --rail:#e9ebef; --bg:#f5f6f8; --side:#ffffff; --surface:#ffffff; --surface2:#f2f4f7;
+  --line:#d8dce2; --line2:#c3cad3; --ink:#1c2126; --ink2:#4a5560; --ink3:#7b8794; --acc:#2f6feb; --acc-ink:#fff; --sel:rgba(47,111,235,.12); }
+html[data-theme="midnight"]{ --rail:#070b16; --bg:#0b1020; --side:#0e1526; --surface:#121a2e; --surface2:#182238;
+  --line:#22304a; --line2:#2e4062; --ink:#e6ecf7; --ink2:#9fb0c8; --ink3:#6b7c96; --acc:#4c8dff; --acc-ink:#fff; --sel:rgba(76,141,255,.18); }
+html[data-theme="forest"]{ --rail:#0a100d; --bg:#0d1512; --side:#101a15; --surface:#142019; --surface2:#1a2820;
+  --line:#24352b; --line2:#31463a; --ink:#e8f5ef; --ink2:#a8c5ba; --ink3:#6f8f84; --acc:#34d399; --acc-ink:#04211c; --sel:rgba(52,211,153,.15); }
+html[data-theme="sepia"]{ --rail:#e7ddd0; --bg:#f3ece2; --side:#faf5ec; --surface:#fbf7f0; --surface2:#f1e9dd;
+  --line:#d9cdbb; --line2:#c6b79f; --ink:#33291d; --ink2:#6b5b45; --ink3:#97846a; --acc:#b45309; --acc-ink:#fff; --sel:rgba(180,83,9,.12); }
+html[data-theme="contrast"]{ --rail:#000; --bg:#000; --side:#0a0a0a; --surface:#111; --surface2:#1a1a1a;
+  --line:#3a3a3a; --line2:#555; --ink:#fff; --ink2:#ddd; --ink3:#aaa; --acc:#ffd400; --acc-ink:#000; --sel:rgba(255,212,0,.2); }
+*{box-sizing:border-box;margin:0;padding:0}
+html{font-size:calc(14px * var(--scale))}
+body{font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;background:var(--bg);color:var(--ink);height:100vh;overflow:hidden}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--line2);border-radius:8px;border:2px solid var(--bg)}
+::-webkit-scrollbar-thumb:hover{background:var(--acc)}
+*{scrollbar-width:thin;scrollbar-color:var(--line2) var(--bg)}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit;color:var(--ink);background:var(--surface2);border:1px solid var(--line2);border-radius:6px;padding:7px 9px;font-size:.86rem;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--sel)}
+.app{display:flex;height:100vh}
+/* rail */
+.rail{width:52px;flex:none;background:var(--rail);display:flex;flex-direction:column;align-items:center;padding:8px 0;gap:4px;border-right:1px solid var(--line)}
+.rail .logo{width:34px;height:34px;border-radius:9px;background:var(--acc);color:var(--acc-ink);display:grid;place-items:center;font-weight:800;font-size:15px;margin-bottom:8px;box-shadow:0 0 14px var(--sel)}
+.rail button{width:38px;height:38px;border:none;border-radius:9px;background:transparent;color:var(--ink3);font-size:17px;display:grid;place-items:center;transition:.15s;position:relative}
+.rail button:hover{background:var(--surface2);color:var(--ink)}
+.rail button.on{background:var(--sel);color:var(--acc)}
+.rail button.on::before{content:"";position:absolute;left:-7px;top:9px;bottom:9px;width:3px;border-radius:3px;background:var(--acc)}
+.rail .sp{flex:1}
+/* sidebar */
+.side{width:250px;flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
+.acct{display:flex;align-items:center;gap:8px;padding:12px 12px 8px}
+.acct .av{width:26px;height:26px;border-radius:50%;background:var(--acc);color:var(--acc-ink);display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
+.acct .nm{font-size:.82rem;font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct button{border:none;background:none;color:var(--ink3);font-size:14px}
+.compose{margin:4px 12px 10px;border:none;border-radius:7px;background:var(--acc);color:var(--acc-ink);font-weight:600;font-size:.86rem;padding:9px 0;display:flex;align-items:center;justify-content:center;gap:7px;transition:.15s;box-shadow:0 2px 10px var(--sel)}
+.compose:hover{filter:brightness(1.1)}
+.side .scroll{flex:1;overflow-y:auto;padding:0 8px 12px}
+.grp{font-size:.66rem;letter-spacing:.8px;color:var(--ink3);text-transform:uppercase;margin:14px 6px 6px;font-weight:700}
+.sitem{display:flex;align-items:center;gap:9px;width:100%;border:none;background:none;color:var(--ink2);padding:7px 8px;border-radius:7px;font-size:.84rem;text-align:left;transition:.12s}
+.sitem:hover{background:var(--surface2);color:var(--ink)}
+.sitem.on{background:var(--sel);color:var(--acc);font-weight:600}
+.sitem .ic{width:18px;text-align:center;flex:none}
+.sitem .lb{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sitem .ct{font-size:.7rem;background:var(--surface2);border-radius:999px;padding:1px 7px;color:var(--ink3)}
+.sitem.on .ct{background:var(--acc);color:var(--acc-ink)}
+.sitem .chev{border:none;background:none;color:var(--ink3);font-size:11px;padding:2px 4px}
+.tree .sitem{padding-left:calc(8px + var(--d)*14px)}
+/* list pane */
+.list{flex:1;min-width:340px;display:flex;flex-direction:column;background:var(--bg);border-right:1px solid var(--line)}
+.ltop{padding:10px 12px 8px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px;background:var(--side)}
+.searchrow{display:flex;gap:8px;align-items:center}
+.searchrow .box{flex:1;display:flex;align-items:center;gap:8px;background:var(--surface2);border:1px solid var(--line2);border-radius:7px;padding:7px 10px}
+.searchrow .box input{border:none;background:none;flex:1;padding:0;box-shadow:none}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line2);background:var(--surface);color:var(--ink2);border-radius:6px;padding:4px 10px;font-size:.76rem;display:flex;gap:6px;align-items:center;transition:.12s}
+.chip:hover{border-color:var(--acc);color:var(--acc)}
+.chip.on{background:var(--sel);border-color:var(--acc);color:var(--acc);font-weight:600}
+.viewbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:7px 12px;border-bottom:1px solid var(--line);background:var(--side);font-size:.72rem;color:var(--ink3)}
+.viewbar label{display:flex;gap:6px;align-items:center}
+.viewbar input[type=range]{width:70px;accent-color:var(--acc);padding:0;border:none;background:none;box-shadow:none}
+.viewbar input[type=color]{width:26px;height:22px;padding:1px;border-radius:5px;cursor:pointer}
+.viewbar select{padding:3px 6px;font-size:.72rem}
+.viewbar .chip{padding:3px 8px;font-size:.72rem}
+.rows{flex:1;overflow-y:auto;padding:6px 8px 20px}
+.ghead{font-size:.7rem;color:var(--ink3);font-weight:700;margin:12px 6px 5px;display:flex;gap:8px;align-items:center}
+.ghead::after{content:"";flex:1;height:1px;background:var(--line)}
+.row{display:flex;gap:10px;align-items:flex-start;padding:var(--rowpad) 10px;border-radius:var(--radius);border:1px solid transparent;cursor:pointer;transition:background .12s,border-color .12s;position:relative;animation:rin .22s ease both}
+@keyframes rin{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.row:hover{background:var(--surface)}
+.row.sel{background:var(--sel);border-color:var(--acc)}
+.row.sel::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:3px;border-radius:3px;background:var(--acc)}
+.row.dragover{border-color:var(--acc);border-style:dashed}
+.row .ck{width:17px;height:17px;flex:none;margin-top:2px;border-radius:50%;border:1.6px solid var(--line2);background:none;transition:.12s;display:grid;place-items:center;color:var(--acc-ink);font-size:10px}
+.row .ck:hover{border-color:var(--acc)}
+.row .ck.done{background:var(--ok);border-color:var(--ok)}
+.row .ck.bulk{border-radius:4px}
+.row .ck.bulk.on{background:var(--acc);border-color:var(--acc)}
+.row .body{flex:1;min-width:0}
+.row .t1{font-size:.86rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row.done .t1{text-decoration:line-through;color:var(--ink3)}
+.row .t2{font-size:.76rem;color:var(--ink3);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .t2 .pj{color:var(--ink2)}
+.row .meta{flex:none;text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.row .dt{font-size:.7rem;color:var(--ink3);white-space:nowrap}
+.row .icons{display:flex;gap:5px;font-size:.72rem;color:var(--ink3)}
+.row .icons .star{color:var(--amber)}
+.row .icons .ov{color:var(--danger)}
+.row .del{border:none;background:none;color:var(--ink3);font-size:.8rem;opacity:0;transition:.12s;padding:2px}
+.row:hover .del{opacity:1}
+.row .del:hover{color:var(--danger)}
+.row .stripe{position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:3px 0 0 3px;background:var(--sc,transparent)}
+.empty{color:var(--ink3);text-align:center;padding:60px 20px;font-size:.86rem}
+.bulkbar{display:flex;gap:8px;align-items:center;padding:7px 12px;background:var(--sel);border-bottom:1px solid var(--acc);font-size:.78rem;color:var(--acc)}
+/* read pane */
+.read{width:440px;flex:none;background:var(--surface);display:flex;flex-direction:column;overflow:hidden}
+.read .scroll{flex:1;overflow-y:auto;padding:20px 22px}
+.read .placeholder{flex:1;display:grid;place-items:center;color:var(--ink3);text-align:center;font-size:.86rem}
+.read .placeholder .big{font-size:44px;opacity:.5;margin-bottom:12px}
+.rhead{display:flex;align-items:flex-start;gap:10px;margin-bottom:6px}
+.rhead h1{font-size:1.15rem;font-weight:700;flex:1;line-height:1.3}
+.rhead .x{border:none;background:none;color:var(--ink3);font-size:16px}
+.rmeta{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px}
+.tag{font-size:.7rem;border-radius:999px;padding:3px 10px;background:var(--surface2);color:var(--ink2);border:1px solid var(--line2)}
+.tag.pj{color:var(--acc);border-color:var(--acc)}
+.tag.ov{color:var(--danger);border-color:var(--danger)}
+.tag.dn{color:var(--ok);border-color:var(--ok)}
+.tag.pr{color:var(--amber);border-color:var(--amber)}
+.racts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.btn{border:none;border-radius:7px;padding:8px 14px;font-size:.8rem;font-weight:600;transition:.14s}
+.btn.p{background:var(--acc);color:var(--acc-ink)}
+.btn.p:hover{filter:brightness(1.1)}
+.btn.g{background:var(--surface2);color:var(--ink2);border:1px solid var(--line2)}
+.btn.g:hover{border-color:var(--acc);color:var(--acc)}
+.btn.d{background:transparent;color:var(--danger);border:1px solid var(--danger)}
+.btn.d:hover{background:var(--danger);color:#fff}
+.f{margin-bottom:12px}
+.f label{display:block;font-size:.7rem;color:var(--ink3);margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px}
+.f input,.f select,.f textarea{width:100%}
+.f textarea{min-height:90px;resize:vertical}
+.frow{display:flex;gap:10px}.frow .f{flex:1}
+.ck{display:flex;align-items:center;gap:9px;padding:7px 0;border-bottom:1px dashed var(--line)}
+.ck input{width:16px;height:16px;accent-color:var(--acc);padding:0;border:none;background:none;box-shadow:none;flex:none}
+.ck .tx{flex:1;font-size:.84rem}
+.ck.done .tx{text-decoration:line-through;color:var(--ink3)}
+.ck .rm{border:none;background:none;color:var(--ink3)}
+.ck .rm:hover{color:var(--danger)}
+.notes{font-size:.86rem;color:var(--ink2);line-height:1.6;white-space:pre-wrap;background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:12px}
+.sec{font-size:.7rem;color:var(--ink3);text-transform:uppercase;letter-spacing:.6px;margin:16px 0 6px;font-weight:700}
+/* theme panel */
+.themes{position:fixed;left:60px;bottom:16px;z-index:60;background:var(--surface);border:1px solid var(--line2);border-radius:12px;padding:14px;width:280px;box-shadow:0 16px 44px rgba(0,0,0,.45);display:none}
+.themes.on{display:block;animation:rin .18s ease}
+.themes h3{font-size:.82rem;margin-bottom:10px}
+.tgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tcard{border:1px solid var(--line2);border-radius:9px;padding:8px;background:var(--surface2);cursor:pointer;transition:.12s;text-align:left}
+.tcard:hover{border-color:var(--acc)}
+.tcard.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--sel)}
+.tcard .sw{height:26px;border-radius:6px;margin-bottom:6px;display:flex;overflow:hidden}
+.tcard .sw i{flex:1}
+.tcard .nm{font-size:.72rem;color:var(--ink2)}
+/* toast */
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(16px);z-index:80;background:var(--surface);border:1px solid var(--line2);border-radius:10px;padding:10px 16px;display:flex;gap:14px;align-items:center;font-size:.82rem;opacity:0;pointer-events:none;transition:.2s;box-shadow:0 12px 32px rgba(0,0,0,.4)}
+.toast.on{opacity:1;transform:translateX(-50%);pointer-events:auto}
+.toast button{border:none;background:none;color:var(--acc);font-weight:700}
+@media (max-width:1100px){ .read{position:fixed;right:0;top:0;bottom:0;z-index:50;box-shadow:-12px 0 40px rgba(0,0,0,.4);transform:translateX(102%);transition:transform .24s} .read.open{transform:none} }
+@media (max-width:760px){ .side{position:fixed;left:52px;top:0;bottom:0;z-index:40;transform:translateX(-110%);transition:transform .22s;box-shadow:12px 0 40px rgba(0,0,0,.4)} .side.open{transform:none} .list{min-width:0} }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail">
+    <div class="logo">М</div>
+    <button data-act="side" title="Папки и проекты">☰</button>
+    <button data-tab="tasks" class="on" title="Задачи">✉</button>
+    <button data-tab="notes" title="База знаний">📖</button>
+    <button data-tab="shop" title="Покупки">🛒</button>
+    <button data-tab="week" title="Неделя">📅</button>
+    <div class="sp"></div>
+    <button data-act="themes" title="Темы оформления">🎨</button>
+    <button data-act="settings" title="Настройки">⚙</button>
+  </nav>
+  <aside class="side" id="side">
+    <div class="acct"><span class="av">Е</span><span class="nm">elistratov.alexey</span><button title="Аккаунты">⌄</button><button data-act="new" title="Новая задача">＋</button></div>
+    <button class="compose" data-act="new">✎&nbsp; Новая задача</button>
+    <div class="scroll" id="sideScroll"></div>
+  </aside>
+  <main class="list">
+    <div class="ltop">
+      <div class="searchrow">
+        <div class="box">🔍<input id="q" placeholder="Фильтровать эти задачи"></div>
+        <select id="sort" title="Сортировка">
+          <option value="due">по сроку</option><option value="prio">по приоритету</option><option value="title">по названию</option><option value="manual">вручную</option>
+        </select>
+      </div>
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="viewbar">
+      <label>Плотность <input type="range" id="vDens" min="5" max="16" step="1"></label>
+      <label>Шрифт <input type="range" id="vScale" min="0.85" max="1.3" step="0.05"></label>
+      <label>Акцент <input type="color" id="vAcc"></label>
+      <button class="chip" id="vGroup">Группы</button>
+      <button class="chip" id="vDone">Выполненные</button>
+      <button class="chip" id="vCompact">Компактно</button>
+      <button class="chip" id="vBulk">Мультивыбор</button>
+      <button class="chip" id="vSave">Сохранить вид</button>
+      <button class="chip" id="vReset">Сброс</button>
+    </div>
+    <div class="bulkbar" id="bulkbar" style="display:none"></div>
+    <div class="rows" id="rows"></div>
+  </main>
+  <section class="read" id="read"></section>
+</div>
+<div class="themes" id="themes"><h3>Тема оформления</h3><div class="tgrid" id="tgrid"></div></div>
+<div class="toast" id="toast"><span id="toastTxt"></span><button id="toastUndo">Отменить</button></div>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10);
+const LS="mp_mail_ui_v1";
+const THEMES=[
+ {id:"graphite",name:"Графит",sw:["#101216","#20242b","#3d8bfd","#e8eaed"]},
+ {id:"light",name:"Светлая",sw:["#e9ebef","#ffffff","#2f6feb","#1c2126"]},
+ {id:"midnight",name:"Полночь",sw:["#070b16","#121a2e","#4c8dff","#e6ecf7"]},
+ {id:"forest",name:"Хвоя",sw:["#0a100d","#142019","#34d399","#e8f5ef"]},
+ {id:"sepia",name:"Сепия",sw:["#e7ddd0","#fbf7f0","#b45309","#33291d"]},
+ {id:"contrast",name:"Контраст",sw:["#000000","#111111","#ffd400","#ffffff"]},
+];
+const COLORS={yellow:"#eab308",red:"#ef5350",green:"#34d399",blue:"#60a5fa",mag:"#e879f9",lime:"#a3e635"};
+const d=(off,h,m)=>{const t=new Date();t.setDate(t.getDate()+off);t.setHours(h,m,0,0);return t.toISOString();};
+const seed=()=>({
+ projects:[{id:"p0",name:"! ПРОЕКТЫ !",parent:null},{id:"p1",name:"МИКРОН",parent:"p0"},{id:"p2",name:"ЦЕНТРОТЕХ ШПИНДЕЛЬ",parent:"p0"},{id:"p3",name:"МЭЩ",parent:"p0"},{id:"p4",name:"! ОСНАСТКА !",parent:null},{id:"p5",name:"Ростсельмаш",parent:"p4"},{id:"p6",name:"! ДЕЖУР",parent:null}],
+ tasks:[
+  {id:"t1",title:"Списать Поставку 43",project:"p1",color:"yellow",due:d(0,9,30),priority:1,done:false,notes:"Сверить накладные и остатки по складу.",tags:["поставка"],estimate:20,checklist:[],people:[]},
+  {id:"t2",title:"Узнать насчет доставки",project:"p2",color:"red",due:d(0,10,0),priority:2,done:false,notes:"Позвонить в транспортный отдел, зафиксировать срок.",tags:["логистика"],estimate:4,checklist:[{id:"c1",text:"Позвонить",done:false},{id:"c2",text:"Записать срок",done:false},{id:"c3",text:"Сообщить складу",done:false}],people:["Елистратов А."]},
+  {id:"t3",title:"Решить с расположением ЛО",project:"p3",color:"red",due:d(0,10,0),priority:1,done:false,notes:"",tags:[],estimate:60,checklist:[],people:[]},
+  {id:"t4",title:"Ланч",project:"p0",color:null,due:d(0,13,0),priority:0,done:false,notes:"",tags:[],estimate:30,checklist:[],people:[]},
+  {id:"t5",title:"Проверить горелку",project:"p1",color:"green",due:d(-1,15,0),priority:1,done:false,notes:"Плановый осмотр после смены.",tags:["обход"],estimate:45,checklist:[],people:["Иванов И. И."]},
+  {id:"t6",title:"Подготовить отчет по неделе",project:"p2",color:"blue",due:d(2,17,0),priority:1,done:false,notes:"",tags:["отчет"],estimate:120,checklist:[],people:["Елистратов А."]},
+  {id:"t7",title:"Заказ оснастки в Альтернативе",project:"p5",color:"mag",due:d(4,12,0),priority:1,done:false,notes:"",tags:["закупки"],estimate:60,checklist:[],people:[]},
+  {id:"t8",title:"Согласовать смету",project:"p3",color:"lime",due:d(-1,12,0),priority:1,done:true,notes:"",tags:[],estimate:60,checklist:[],people:[]},
+  {id:"t9",title:"Дежурство: обход территории",project:"p6",color:null,due:d(-3,9,0),priority:1,done:false,notes:"",tags:["дежур"],estimate:90,checklist:[],people:[]},
+  {id:"t10",title:"Обновить регламент приемки",project:"p0",color:null,due:null,priority:0,done:false,notes:"Черновик в базе знаний.",tags:["регламент"],estimate:90,checklist:[],people:[]}
+ ],
+ notes:[{id:"n1",title:"Регламент приемки",text:"Порядок приемки поставок и проверки накладных.",tags:["регламент"]},{id:"n2",title:"Поставка 43 — история",text:"Хронология и документы.",tags:["поставка"]},{id:"n3",title:"Контакты ЦЕНТРОТЕХ",text:"Телефоны и ответственные.",tags:["контакты"]}],
+ lists:[{id:"l1",date:d(0,0,0).slice(0,10),shop:"Ашан",budget:1500,items:[{id:"i1",text:"Молоко",qty:"2 л",price:80,bought:true},{id:"i2",text:"Хлеб",qty:"1 шт",price:45,bought:false},{id:"i3",text:"Яйца",qty:"10 шт",price:120,bought:false}]},{id:"l2",date:d(1,0,0).slice(0,10),shop:"Метро",budget:2500,items:[{id:"i4",text:"Кофе",qty:"1 кг",price:900,bought:false},{id:"i5",text:"Сахар",qty:"2 кг",price:140,bought:false}]}],
+ saved:[{name:"Просроченные красные",filter:"overdue",project:"",query:""}],
+ prefs:{theme:"graphite",acc:"#3d8bfd",dens:10,scale:1,sort:"due",group:true,showDone:true,compact:false},
+});
+let S;try{S=JSON.parse(localStorage.getItem(LS))||seed();}catch(e){S=seed();}
+const save=()=>localStorage.setItem(LS,JSON.stringify(S));
+let UI={tab:"tasks",filter:"all",project:"",query:"",selId:null,bulk:false,sel:new Set(),edit:null,expand:new Set(["p0","p4"]),sideOpen:false};
+let undoStack=[];
+const projPath=id=>{const p=S.projects.find(x=>x.id===id);if(!p)return"";return (p.parent?projPath(p.parent)+" / ":"")+p.name;};
+const fmt=iso=>{if(!iso)return"—";const t=new Date(iso);const p=n=>String(n).padStart(2,"0");return `${p(t.getDate())}-${p(t.getMonth()+1)}-${String(t.getFullYear()).slice(2)} ${p(t.getHours())}:${p(t.getMinutes())}`;};
+const dayKey=iso=>{const t=new Date(iso);return `${t.getFullYear()}-${t.getMonth()}-${t.getDate()}`;};
+const todayKey=()=>dayKey(new Date().toISOString());
+const isOverdue=t=>!t.done&&t.due&&new Date(t.due)<new Date();
+const groupOf=t=>{if(!t.due)return"Без срока";const k=dayKey(t.due);const now=new Date();const y=new Date();y.setDate(y.getDate()-1);
+ if(k===todayKey())return"Сегодня";if(k===dayKey(y.toISOString()))return"Вчера";
+ const diff=(new Date(t.due)-now)/864e5;if(diff>0&&diff<7)return"На этой неделе";if(diff>=7)return"Позже";return"Ранее";};
+function applyPrefs(){const r=document.documentElement;r.dataset.theme=S.prefs.theme;r.style.setProperty("--acc",S.prefs.acc);r.style.setProperty("--rowpad",S.prefs.dens+"px");r.style.setProperty("--scale",S.prefs.scale);
+ $("#vDens").value=S.prefs.dens;$("#vScale").value=S.prefs.scale;$("#vAcc").value=S.prefs.acc;$("#sort").value=S.prefs.sort;
+ $("#vGroup").classList.toggle("on",S.prefs.group);$("#vDone").classList.toggle("on",S.prefs.showDone);$("#vCompact").classList.toggle("on",S.prefs.compact);$("#vBulk").classList.toggle("on",UI.bulk);}
+function matches(t){
+ if(UI.project){const p=projPath(t.project),s=projPath(UI.project);if(!(p===s||p.startsWith(s+" / ")))return false;}
+ const now=new Date();const tk=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+ switch(UI.filter){
+  case"active":if(t.done)return false;break;
+  case"star":if(t.priority!==2)return false;break;
+  case"done":if(!t.done)return false;break;
+  case"today":if(t.done||!t.due||dayKey(t.due)!==todayKey())return false;break;
+  case"soon":{if(t.done||!t.due)return false;const e=new Date(tk);e.setDate(e.getDate()+8);const dd=new Date(t.due);if(dd<tk||dd>=e)return false;break;}
+  case"overdue":if(!isOverdue(t))return false;break;
+ }
+ if(!S.prefs.showDone&&t.done&&UI.filter!=="done")return false;
+ if(UI.query){const hay=[t.title,t.notes,(t.tags||[]).join(" ")].join(" ").toLowerCase();if(!hay.includes(UI.query.toLowerCase()))return false;}
+ return true;}
+function sorted(arr){const s=S.prefs.sort;const a=arr.slice();
+ if(s==="manual")return a;
+ return a.sort((x,y)=>{if(x.done!==y.done)return x.done?1:-1;
+  if(s==="title")return x.title.localeCompare(y.title,"ru");
+  if(s==="prio")return (y.priority||0)-(x.priority||0)||(x.due||"").localeCompare(y.due||"");
+  return (x.due||"9999").localeCompare(y.due||"9999");});}
+function renderSide(){
+ const counts={all:S.tasks.filter(t=>!t.done).length,today:S.tasks.filter(t=>!t.done&&t.due&&dayKey(t.due)===todayKey()).length,soon:S.tasks.filter(t=>!t.done&&t.due&&new Date(t.due)>=new Date()&&(new Date(t.due)-new Date())/864e5<8).length,overdue:S.tasks.filter(isOverdue).length,done:S.tasks.filter(t=>t.done).length,star:S.tasks.filter(t=>t.priority===2&&!t.done).length};
+ const smart=[["all","📥","Все задачи"],["today","📅","Сегодня"],["soon","⏳","Ближайшие"],["overdue","⚠","Просроченные"],["star","★","Важные"],["done","✔","Выполненные"]];
+ let h=`<div class="grp">Умные списки</div>`;
+ for(const[k,ic,lb]of smart)h+=`<button class="sitem ${UI.filter===k&&!UI.project?"on":""}" data-filter="${k}"><span class="ic">${ic}</span><span class="lb">${lb}</span><span class="ct">${counts[k]}</span></button>`;
+ h+=`<div class="grp">Проекты</div><div class="tree">`;
+ const walk=(pid,depth)=>{const kids=S.projects.filter(p=>p.parent===pid);
+  for(const p of S.projects.filter(p=>p.parent===pid)){
+   const has=S.projects.some(x=>x.parent===p.id);const open=UI.expand.has(p.id);
+   h+=`<button class="sitem ${UI.project===p.id?"on":""}" style="--d:${depth}" data-project="${p.id}">${has?`<span class="chev" data-exp="${p.id}">${open?"⌄":""}</span>`:`<span class="ic" style="width:14px"></span>`}<span class="ic">📁</span><span class="lb">${esc(p.name)}</span><span class="ct">${S.tasks.filter(t=>t.project===p.id&&!t.done).length}</span></button>`;
+   if(open)walk(p.id,depth+1);}};
+ walk(null,0);
+ h+=`</div><div class="grp">Сохранённые виды</div>`;
+ for(const s of S.saved)h+=`<button class="sitem" data-view="${esc(s.name)}"><span class="ic">🔖</span><span class="lb">${esc(s.name)}</span><span class="chev" data-delview="${esc(s.name)}">✕</span></button>`;
+ $("#sideScroll").innerHTML=h;}
+function renderChips(){
+ const c=[["active","✉","Активные"],["star","★","Важные"],["done","✔","Выполненные"]];
+ $("#chips").innerHTML=c.map(([k,ic,lb])=>`<button class="chip ${UI.filter===k?"on":""}" data-filter="${k}">${ic} ${lb}</button>`).join("")+`<button class="chip" data-act="new">＋ Задача</button>`;}
+function rowHtml(t){
+ const sel=UI.selId===t.id;const ck=UI.bulk?`<button class="ck bulk ${UI.sel.has(t.id)?"on":""}" data-bulk="${t.id}">${UI.sel.has(t.id)?"✓":""}</button>`:`<button class="ck ${t.done?"done":""}" data-done="${t.id}">${t.done?"✓":""}</button>`;
+ return `<div class="row ${sel?"sel":""} ${t.done?"done":""}" draggable="${S.prefs.sort==="manual"}" data-row="${t.id}" style="--sc:${COLORS[t.color]||"transparent"}">
+  <span class="stripe"></span>${ck}
+  <div class="body"><div class="t1">${esc(t.title)}</div>${S.prefs.compact?"":`<div class="t2"><span class="pj">${esc(projPath(t.project))}</span>${t.notes?" · "+esc(t.notes):""}</div>`}</div>
+  <div class="meta"><span class="dt">${fmt(t.due)}</span><span class="icons">${t.priority===2?'<span class="star">★</span>':""}${isOverdue(t)?'<span class="ov">⚠</span>':""}${(t.checklist||[]).length?`<span>☑${t.checklist.filter(c=>c.done).length}/${t.checklist.length}</span>`:""}<button class="del" data-del="${t.id}" title="Удалить">🗑</button></span></div></div>`;}
+function renderList(){
+ let list=sorted(S.tasks.filter(matches));
+ let h="";
+ if(!list.length)h=`<div class="empty">Ничего не найдено.<br>Измените фильтр или создайте задачу.</div>`;
+ else if(S.prefs.group){const gs={};for(const t of list)(gs[groupOf(t)]=gs[groupOf(t)]||[]).push(t);
+  for(const g of["Сегодня","Вчера","На этой неделе","Позже","Ранее","Без срока"])if(gs[g])h+=`<div class="ghead">${g} · ${gs[g].length}</div>`+gs[g].map(rowHtml).join("");}
+ else h=list.map(rowHtml).join("");
+ $("#rows").innerHTML=h;
+ const bb=$("#bulkbar");
+ if(UI.bulk){bb.style.display="flex";bb.innerHTML=`Выбрано: ${UI.sel.size}<button class="chip" data-act="bulkDone">✓ Выполнить</button><button class="chip" data-act="bulkDel">🗑 Удалить</button><button class="chip" data-act="bulkClear">Снять</button>`;}
+ else bb.style.display="none";}
+function readHtml(){
+ if(UI.edit){const t=UI.edit;const isNew=!S.tasks.some(x=>x.id===t.id);
+  return `<div class="scroll"><div class="rhead"><h1>${isNew?"Новая задача":"Изменение задачи"}</h1><button class="x" data-act="cancelEdit">✕</button></div>
+   <div class="f"><label>Название</label><input id="eTitle" value="${esc(t.title)}"></div>
+   <div class="frow"><div class="f"><label>Проект</label><select id="eProj">${S.projects.map(p=>`<option value="${p.id}" ${t.project===p.id?"selected":""}>${esc(projPath(p.id))}</option>`).join("")}</select></div>
+   <div class="f"><label>Приоритет</label><select id="ePrio"><option value="0" ${t.priority===0?"selected":""}>Низкий</option><option value="1" ${t.priority===1?"selected":""}>Обычный</option><option value="2" ${t.priority===2?"selected":""}>Высокий</option></select></div></div>
+   <div class="frow"><div class="f"><label>Срок</label><input type="datetime-local" id="eDue" value="${t.due?new Date(t.due).toISOString().slice(0,16):""}"></div>
+   <div class="f"><label>Оценка, мин</label><input type="number" id="eEst" value="${t.estimate||60}"></div></div>
+   <div class="f"><label>Цвет строки</label><select id="eColor"><option value="">без цвета</option>${Object.keys(COLORS).map(c=>`<option value="${c}" ${t.color===c?"selected":""}>${c}</option>`).join("")}</select></div>
+   <div class="f"><label>Теги (через запятую)</label><input id="eTags" value="${esc((t.tags||[]).join(", "))}"></div>
+   <div class="f"><label>Заметки</label><textarea id="eNotes">${esc(t.notes)}</textarea></div>
+   <div class="sec">Чек-лист</div><div id="eCk">${(t.checklist||[]).map(c=>`<div class="ck ${c.done?"done":""}"><input type="checkbox" data-eck="${c.id}" ${c.done?"checked":""}><span class="tx">${esc(c.text)}</span><button class="rm" data-eckrm="${c.id}">✕</button></div>`).join("")}</div>
+   <div class="f" style="margin-top:8px"><input id="eCkNew" placeholder="Новый пункт + Enter"></div>
+   <div class="racts"><button class="btn p" data-act="saveEdit">Сохранить</button><button class="btn g" data-act="cancelEdit">Отмена</button></div></div>`;}
+ const t=S.tasks.find(x=>x.id===UI.selId);
+ if(!t)return `<div class="placeholder"><div><div class="big">✉</div>Выберите задачу</div></div>`;
+ return `<div class="scroll"><div class="rhead"><h1>${esc(t.title)}</h1><button class="x" data-act="closeRead">✕</button></div>
+  <div class="rmeta"><span class="tag pj">${esc(projPath(t.project))}</span>${t.done?'<span class="tag dn">Выполнена</span>':isOverdue(t)?'<span class="tag ov">Просрочена</span>':'<span class="tag">Активна</span>'}${t.priority===2?'<span class="tag pr">★ Важная</span>':""}${(t.tags||[]).map(g=>`<span class="tag">#${esc(g)}</span>`).join("")}</div>
+  <div class="racts"><button class="btn p" data-done="${t.id}">${t.done?"↩ Вернуть":"✓ Выполнить"}</button><button class="btn g" data-act="edit">✎ Изменить</button><button class="btn g" data-act="dup">⧉ Дублировать</button><button class="btn d" data-del="${t.id}">🗑 Удалить</button></div>
+  <div class="sec">Срок и оценка</div><div class="notes">Срок: ${fmt(t.due)}\nОценка: ${t.estimate||60} мин${(t.people||[]).length?"\nЗадействованы: "+esc(t.people.join(", ")):""}</div>
+  ${(t.checklist||[]).length?`<div class="sec">Чек-лист</div>`+t.checklist.map(c=>`<div class="ck ${c.done?"done":""}"><input type="checkbox" data-ck="${t.id}|${c.id}" ${c.done?"checked":""}><span class="tx">${esc(c.text)}</span></div>`).join(""):""}
+  ${t.notes?`<div class="sec">Заметки</div><div class="notes">${esc(t.notes)}</div>`:""}</div>`;}
+function renderNotes(){
+ $("#rows").innerHTML=S.notes.map(n=>`<div class="row" data-note="${n.id}"><span class="stripe" style="--sc:var(--info)"></span><div class="body"><div class="t1">📖 ${esc(n.title)}</div><div class="t2">${esc(n.text)}</div></div><div class="meta"><span class="icons">${(n.tags||[]).map(g=>"#"+esc(g)).join(" ")}</span></div></div>`).join("")||`<div class="empty">Записей нет</div>`;}
+function renderShop(){
+ $("#rows").innerHTML=S.lists.map(l=>{const total=l.items.reduce((s,i)=>s+(i.price||0)*(parseFloat(i.qty)||1),0);const left=(l.budget||0)-total;
+  return `<div class="row" data-list="${l.id}" style="align-items:center"><span class="stripe" style="--sc:var(--ok)"></span><div class="body"><div class="t1">🛒 ${esc(l.shop)} · ${l.date}</div><div class="t2">${l.items.map(i=>`${i.bought?"✓":"○"} ${esc(i.text)} ${esc(i.qty||"")}`).join(" · ")}</div></div><div class="meta"><span class="dt">Итого ${total} ₽</span><span class="icons" style="color:${left>=0?"var(--ok)":"var(--danger)"}">Остаток ${left} ₽</span></div></div>`;}).join("");}
+function renderWeek(){
+ const start=new Date();start.setDate(start.getDate()-((start.getDay()+6)%7));
+ let h=`<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;padding:8px">`;
+ for(let i=0;i<7;i++){const dd=new Date(start);dd.setDate(dd.getDate()+i);const k=dayKey(dd.toISOString());
+  const ts=S.tasks.filter(t=>t.due&&dayKey(t.due)===k);
+  h+=`<div style="background:var(--surface);border:1px solid ${k===todayKey()?"var(--acc)":"var(--line)"};border-radius:8px;padding:8px;min-height:200px"><div class="ghead" style="margin:0 0 6px">${dd.getDate()}.${dd.getMonth()+1}</div>`+ts.map(t=>`<div class="row" data-row="${t.id}" style="padding:6px;--sc:${COLORS[t.color]||"var(--acc)"}"><span class="stripe"></span><div class="body"><div class="t1" style="font-size:.74rem">${esc(t.title)}</div><div class="t2">${t.due?fmt(t.due).slice(9):""}</div></div></div>`).join("")+`</div>`;}
+ $("#rows").innerHTML=h+`</div>`;}
+function renderRead(){const r=$("#read");r.innerHTML=readHtml();r.classList.toggle("open",!!UI.selId||!!UI.edit);}
+function renderThemes(){$("#tgrid").innerHTML=THEMES.map(t=>`<button class="tcard ${S.prefs.theme===t.id?"on":""}" data-theme="${t.id}"><span class="sw">${t.sw.map(c=>`<i style="background:${c}"></i>`).join("")}</span><span class="nm">${t.name}</span></button>`).join("");}
+function render(){applyPrefs();renderSide();renderChips();
+ document.querySelectorAll(".rail [data-tab]").forEach(b=>b.classList.toggle("on",b.dataset.tab===UI.tab));
+ if(UI.tab==="tasks")renderList();else if(UI.tab==="notes")renderNotes();else if(UI.tab==="shop")renderShop();else renderWeek();
+ renderRead();save();}
+function snack(msg,undo){$("#toastTxt").textContent=msg;$("#toastUndo").style.display=undo?"":"none";$("#toast").classList.add("on");clearTimeout(snack.t);snack.t=setTimeout(()=>$("#toast").classList.remove("on"),4200);}
+function pushUndo(){undoStack.push(JSON.stringify(S.tasks));if(undoStack.length>20)undoStack.shift();}
+$("#toastUndo").onclick=()=>{const p=undoStack.pop();if(p){S.tasks=JSON.parse(p);render();}$("#toast").classList.remove("on");};
+function newTask(){UI.edit={id:uid(),title:"",project:S.projects[1]?.id||S.projects[0].id,color:null,due:null,priority:1,done:false,notes:"",tags:[],estimate:60,checklist:[],people:[]};UI.selId=null;render();}
+function saveEdit(){const t=UI.edit;t.title=$("#eTitle").value.trim()||"Без названия";t.project=$("#eProj").value;t.priority=+$("#ePrio").value;
+ const dv=$("#eDue").value;t.due=dv?new Date(dv).toISOString():null;t.estimate=+$("#eEst").value||60;t.color=$("#eColor").value||null;
+ t.tags=$("#eTags").value.split(",").map(s=>s.trim().toLowerCase()).filter(Boolean);t.notes=$("#eNotes").value;
+ if(!S.tasks.some(x=>x.id===t.id))S.tasks.unshift(t);UI.edit=null;UI.selId=t.id;render();snack("Сохранено");}
+document.addEventListener("click",e=>{
+ const el=e.target.closest("[data-act],[data-tab],[data-filter],[data-project],[data-exp],[data-view],[data-delview],[data-row],[data-done],[data-del],[data-bulk],[data-theme],[data-note],[data-list]");
+ if(!el)return;
+ const a=el.dataset.act;
+ if(el.dataset.theme){S.prefs.theme=el.dataset.theme;S.prefs.acc=THEMES.find(t=>t.id===el.dataset.theme).sw[2];renderThemes();render();return;}
+ if(el.dataset.tab){UI.tab=el.dataset.tab;UI.selId=null;UI.edit=null;render();return;}
+ if(el.dataset.exp){e.stopPropagation();const id=el.dataset.exp;UI.expand.has(id)?UI.expand.delete(id):UI.expand.add(id);render();return;}
+ if(el.dataset.filter){UI.filter=el.dataset.filter;UI.project="";render();return;}
+ if(el.dataset.project){UI.project=el.dataset.project;UI.filter="all";render();return;}
+ if(el.dataset.view){const v=S.saved.find(x=>x.name===el.dataset.view);if(v){UI.filter=v.filter;UI.project=v.project;UI.query=v.query;$("#q").value=v.query;render();snack("Вид применён: "+v.name);}return;}
+ if(el.dataset.delview){e.stopPropagation();S.saved=S.saved.filter(x=>x.name!==el.dataset.delview);render();return;}
+ if(el.dataset.bulk){UI.sel.has(el.dataset.bulk)?UI.sel.delete(el.dataset.bulk):UI.sel.add(el.dataset.bulk);render();return;}
+ if(el.dataset.done){const t=S.tasks.find(x=>x.id===el.dataset.done);t.done=!t.done;render();snack(t.done?"Выполнено":"Возвращено");return;}
+ if(el.dataset.del){pushUndo();S.tasks=S.tasks.filter(x=>x.id!==el.dataset.del);if(UI.selId===el.dataset.del)UI.selId=null;render();snack("Задача удалена",true);return;}
+ if(el.dataset.row){UI.selId=el.dataset.row;UI.edit=null;render();return;}
+ if(el.dataset.note){UI.selId=null;snack("Запись: "+S.notes.find(n=>n.id===el.dataset.note).title);return;}
+ if(el.dataset.list){snack("Список: "+S.lists.find(l=>l.id===el.dataset.list).shop);return;}
+ switch(a){
+  case"new":newTask();break;
+  case"side":$("#side").classList.toggle("open");break;
+  case"themes":$("#themes").classList.toggle("on");renderThemes();break;
+  case"settings":snack("Настройки: темы — кнопка 🎨 слева внизу");break;
+  case"edit":UI.edit=JSON.parse(JSON.stringify(S.tasks.find(x=>x.id===UI.selId)));render();break;
+  case"cancelEdit":UI.edit=null;render();break;
+  case"saveEdit":saveEdit();break;
+  case"closeRead":UI.selId=null;render();break;
+  case"dup":{const t=JSON.parse(JSON.stringify(S.tasks.find(x=>x.id===UI.selId)));t.id=uid();t.title+=" (копия)";t.done=false;S.tasks.unshift(t);UI.selId=t.id;render();snack("Дублировано");break;}
+  case"bulkDone":S.tasks.forEach(t=>{if(UI.sel.has(t.id))t.done=true;});UI.sel.clear();render();snack("Отмечено выполненных");break;
+  case"bulkDel":pushUndo();S.tasks=S.tasks.filter(t=>!UI.sel.has(t.id));UI.sel.clear();render();snack("Удалено",true);break;
+  case"bulkClear":UI.sel.clear();render();break;
+ }
+});
+document.addEventListener("change",e=>{
+ const el=e.target;
+ if(el.id==="sort"){S.prefs.sort=el.value;render();}
+ else if(el.dataset.ck){const[tid,cid]=el.dataset.ck.split("|");const t=S.tasks.find(x=>x.id===tid);t.checklist.find(c=>c.id===cid).done=el.checked;render();}
+ else if(el.dataset.eck){UI.edit.checklist.find(c=>c.id===el.dataset.eck).done=el.checked;render();}
+});
+document.addEventListener("input",e=>{
+ const el=e.target;
+ if(el.id==="q"){UI.query=el.value;renderList();}
+ else if(el.id==="vDens"){S.prefs.dens=+el.value;applyPrefs();save();}
+ else if(el.id==="vScale"){S.prefs.scale=+el.value;applyPrefs();save();}
+ else if(el.id==="vAcc"){S.prefs.acc=el.value;applyPrefs();save();}
+});
+document.addEventListener("click",e=>{
+ const id=e.target.id;
+ if(id==="vGroup"){S.prefs.group=!S.prefs.group;render();}
+ else if(id==="vDone"){S.prefs.showDone=!S.prefs.showDone;render();}
+ else if(id==="vCompact"){S.prefs.compact=!S.prefs.compact;render();}
+ else if(id==="vBulk"){UI.bulk=!UI.bulk;UI.sel.clear();render();}
+ else if(id==="vSave"){const name=prompt("Название вида:",UI.query||UI.filter);if(name){S.saved.push({name,filter:UI.filter,project:UI.project,query:UI.query});render();snack("Вид сохранён");}}
+ else if(id==="vReset"){S.prefs={...S.prefs,dens:10,scale:1,sort:"due",group:true,showDone:true,compact:false,acc:THEMES.find(t=>t.id===S.prefs.theme).sw[2]};render();snack("Вид сброшен");}
+});
+document.addEventListener("keydown",e=>{
+ if(e.key==="Escape"){UI.edit=null;$("#themes").classList.remove("on");if(window.innerWidth<=1100)UI.selId=null;render();}
+ if(e.key==="Enter"&&e.target.id==="eCkNew"){const v=e.target.value.trim();if(v){UI.edit.checklist.push({id:uid(),text:v,done:false});render();}}
+ if(e.key==="Enter"&&e.target.id==="eTitle"&&UI.edit){saveEdit();}
+});
+document.addEventListener("click",e=>{const rm=e.target.closest("[data-eckrm]");if(rm){UI.edit.checklist=UI.edit.checklist.filter(c=>c.id!==rm.dataset.eckrm);render();}});
+/* drag reorder (manual sort) */
+let dragId=null;
+document.addEventListener("dragstart",e=>{const r=e.target.closest(".row[draggable=true]");if(r){dragId=r.dataset.row;e.dataTransfer.effectAllowed="move";}});
+document.addEventListener("dragover",e=>{const r=e.target.closest(".row");if(r&&dragId){e.preventDefault();r.classList.add("dragover");}});
+document.addEventListener("dragleave",e=>{const r=e.target.closest(".row");if(r)r.classList.remove("dragover");});
+document.addEventListener("drop",e=>{const r=e.target.closest(".row");if(!r||!dragId)return;e.preventDefault();
+ const from=S.tasks.findIndex(t=>t.id===dragId);const to=S.tasks.findIndex(t=>t.id===r.dataset.row);
+ if(from>=0&&to>=0&&from!==to){const[m]=S.tasks.splice(from,1);S.tasks.splice(to,0,m);render();snack("Порядок изменён");}
+ dragId=null;});
+render();renderThemes();
+</script>
+</body>
+</html>
