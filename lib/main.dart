@@ -458,12 +458,25 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(40),
           child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-            for (final e in [(0, 'Задачи'), (1, 'База знаний'), (2, 'Покупки')])
-              Expanded(child: TextButton(
-                onPressed: () => setState(() => tab = e.$1),
-                style: TextButton.styleFrom(foregroundColor: tab == e.$1 ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant),
-                child: Text(e.$2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
-              )),
+            for (final e in [
+              (0, 'Задачи', Icons.checklist_outlined, Icons.checklist),
+              (1, 'База знаний', Icons.menu_book_outlined, Icons.menu_book),
+              (2, 'Покупки', Icons.shopping_cart_outlined, Icons.shopping_cart),
+            ])
+              Expanded(
+                child: Platform.isAndroid
+                    ? IconButton(
+                        tooltip: e.$2,
+                        isSelected: tab == e.$1,
+                        onPressed: () => setState(() => tab = e.$1),
+                        icon: Icon(tab == e.$1 ? e.$4 : e.$3),
+                      )
+                    : TextButton(
+                        onPressed: () => setState(() => tab = e.$1),
+                        style: TextButton.styleFrom(foregroundColor: tab == e.$1 ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant),
+                        child: Text(e.$2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+                      ),
+              ),
           ]),
         ),
         actions: [
