@@ -483,7 +483,14 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
           ]),
         ),
         actions: [
-          TextButton(onPressed: c.busy || !c.ready ? null : createRecord, child: Text(tab == 0 ? 'Задача' : tab == 1 ? 'Запись' : 'Список')),
+          if (Platform.isAndroid)
+            IconButton(
+              tooltip: tab == 0 ? 'Новая задача' : tab == 1 ? 'Новая запись' : 'Новый список',
+              onPressed: c.busy || !c.ready ? null : createRecord,
+              icon: const Icon(Icons.add),
+            )
+          else
+            TextButton(onPressed: c.busy || !c.ready ? null : createRecord, child: Text(tab == 0 ? 'Задача' : tab == 1 ? 'Запись' : 'Список')),
           IconButton(
             tooltip: c.syncing ? (c.syncProgress ?? 'Синхронизация…') : c.syncError != null ? 'Ошибка синхронизации: ${c.syncError}' : c.provider == 'none' ? 'Облако не подключено' : 'Синхронизировать сейчас',
             onPressed: c.syncing || !c.ready ? null : sync,
