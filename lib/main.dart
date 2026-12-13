@@ -452,7 +452,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
       return ad.compareTo(bd);
     });
     return Scaffold(
-      drawer: Drawer(child: ProjectsSidebar(c: c, tab: tab, onTab: (v) => setState(() => tab = v), onCreateRecord: createRecord, selectedId: tab == 1 ? readNoteId : tab == 2 ? readListId : readId, onSelect: (id) => setState(() { if (tab == 1) readNoteId = id; else if (tab == 2) readListId = id; else readId = id; }), project: projectId, filter: filter, personId: personId, onPerson: (v) => setState(() => personId = v), onCreateProject: project, onProjectMenu: projectMenu, onApplyView: applySavedView, onDeleteView: deleteSavedView, onProject: (v) { setState(() => projectId = v); Navigator.pop(context); }, onFilter: (v) { setState(() => filter = v); Navigator.pop(context); })),
+      drawer: Drawer(child: SafeArea(child: ProjectsSidebar(c: c, tab: tab, onTab: (v) => setState(() => tab = v), onCreateRecord: createRecord, selectedId: tab == 1 ? readNoteId : tab == 2 ? readListId : readId, onSelect: (id) => setState(() { if (tab == 1) readNoteId = id; else if (tab == 2) readListId = id; else readId = id; }), project: projectId, filter: filter, personId: personId, onPerson: (v) => setState(() => personId = v), onCreateProject: project, onProjectMenu: projectMenu, onApplyView: applySavedView, onDeleteView: deleteSavedView, onProject: (v) { setState(() => projectId = v); Navigator.pop(context); }, onFilter: (v) { setState(() => filter = v); Navigator.pop(context); }))),
       appBar: AppBar(
         title: Text(tab == 2 ? 'Покупки' : tab == 1 ? 'База знаний' : MediaQuery.sizeOf(context).width < 430 ? 'Проекты' : 'Мои проекты'),
         bottom: PreferredSize(
