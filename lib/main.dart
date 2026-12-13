@@ -400,23 +400,26 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
     final work = tasks.where((t) => t['done'] != true).length;
     final todayCount = tasks.where((t) => isToday(t['due'] as String?)).length;
     final doneToday = tasks.where((t) => t['done'] == true && isToday(t['finishedAt'] as String?)).length;
-    return Container(
-      color: Theme.of(context).colorScheme.surfaceContainer,
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        SizedBox(height: 2, child: c.syncing ? const LinearProgressIndicator(minHeight: 2) : const SizedBox.shrink()),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-          child: Row(children: [
-            if (c.syncing) ...[
-              const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2)),
-              const SizedBox(width: 8),
-              Expanded(child: Text(c.syncProgress ?? 'Синхронизация…', style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis)),
-            ] else
-              Expanded(child: Text('Записей: $total • Активных: $work • На сегодня: $todayCount • Сделано сегодня: $doneToday', style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis)),
-            Text('v$appVersion', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-          ]),
-        ),
-      ]),
+    return SafeArea(
+      top: false,
+      child: Container(
+        color: Theme.of(context).colorScheme.surfaceContainer,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          SizedBox(height: 2, child: c.syncing ? const LinearProgressIndicator(minHeight: 2) : const SizedBox.shrink()),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+            child: Row(children: [
+              if (c.syncing) ...[
+                const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2)),
+                const SizedBox(width: 8),
+                Expanded(child: Text(c.syncProgress ?? 'Синхронизация…', style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis)),
+              ] else
+                Expanded(child: Text('Записей: $total • Активных: $work • На сегодня: $todayCount • Сделано сегодня: $doneToday', style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis)),
+              Text('v$appVersion', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+            ]),
+          ),
+        ]),
+      ),
     );
   }
 
