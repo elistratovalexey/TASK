@@ -541,7 +541,17 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
     final visible = _vis;
     if (_indexData != c.data) {
       _indexData = c.data;
-      _index = SearchIndex.build(c.data.visible('task') + c.data.visible('note'));
+      if (_index == null) {
+        _index = SearchIndex.build(c.data.visible('task') + c.data.visible('note'));
+      } else {
+        _indexTimer?.cancel();
+        _indexTimer = Timer(const Duration(milliseconds: 1500), () async {
+          final records = c.data.visible('task') + c.data.visible('note');
+          final idx = await compute(SearchIndex.build, records);
+          if (!mounted) return;
+          setState(() => _index = idx);
+        });
+      }
     }
     return Scaffold(
       drawer: Drawer(child: SafeArea(child: ProjectsSidebar(c: c, tab: tab, onTab: (v) => setState(() => tab = v), onCreateRecord: createRecord, selectedId: tab == 1 ? readNoteId : tab == 2 ? readListId : readId, onSelect: (id) => setState(() { if (tab == 1) readNoteId = id; else if (tab == 2) readListId = id; else readId = id; }), project: projectId, filter: filter, personId: personId, onPerson: (v) => setState(() => personId = v), onCreateProject: project, onProjectMenu: projectMenu, onApplyView: applySavedView, onDeleteView: deleteSavedView, onProject: (v) { setState(() => projectId = v); Navigator.pop(context); }, onFilter: (v) { setState(() => filter = v); Navigator.pop(context); }))),
@@ -696,30 +706,13 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
                             final overdue = t['done'] != true && t['due'] != null && DateTime.parse(t['due']).isBefore(now);
                             final checklist = t['checklist'] as List;
                             final pname = t['inbox'] == true ? 'Из почты — выберите проект' : tree.byId.containsKey(t['projectId']) ? tree.path(t['projectId']) : 'Проект недоступен (проверьте конфликты)';
-                            final prioLabel = t['priority'] == 2 ? ' • Высокий приоритет' : '';
                             final nl = String.fromCharCode(10);
                             final attachments = (t['attachments'] as List?) ?? const [];
                             return Card(margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4), clipBehavior: Clip.antiAlias, child: ColorStripe(colorKey: t['color'], child: Column(children: [
                               ListTile(
                                 leading: Checkbox(value: t['done'], onChanged: c.busy || conflict ? null : (_) => c.complete(t)),
                                 title: Text(t['title'], style: TextStyle(decoration: t['done'] == true ? TextDecoration.lineThrough : null)),
-                                subtitle: Text([
-                                  "$pname$prioLabel",
-                                  if (t['due'] != null) "Срок: ${dateLabel(t['due'])}",
-                                  if (t['reminder'] != null) "Напомнить: ${dateLabel(t['reminder'])}",
-                                  if (t['repeat'] != 'none') repeatNames[t['repeat']]!,
-                                  if ((t['notes'] as String).isNotEmpty) t['notes'],
-                                  if (checklist.isNotEmpty) "Чек-лист: ${checklist.where((x) => x['done'] == true).length}/${checklist.length}",
-                                  if (attachments.isNotEmpty) "Вложений: ${attachments.length}",
-                                  if (dueMoves(t) > 0) "Срок переносился: ${dueMoves(t)}",
-                                  "Оценка: ${estimateLabel(estimateOf(t))}",
-                                  if (involvedNames(c.data, t).isNotEmpty) "Задействованы: ${involvedNames(c.data, t, short: true).join(', ')}",
-                                  if (t['waiting'] == true) "Жду ответа: ${t['waitingFor'] ?? '—'}",
-                                  if (t['mit'] == true) '★ Главная задача дня',
-                                  if (workLabel(t) != null) workLabel(t)!,
-                                  if (!onTimeline(t)) 'Не на временной шкале',
-                                  if (conflict) 'Конфликт: редактирование временно заблокировано',
-                                ].join(nl), style: TextStyle(color: overdue ? Theme.of(context).colorScheme.error : null)),
+                                subtitle: Text(_subtitleFor(t, pname, checklist, attachments, conflict, nl), style: TextStyle(color: overdue ? Theme.of(context).colorScheme.error : null)),
                                 isThreeLine: true,
                                 onTap: c.busy || conflict ? null : () { if (wide) { setState(() => readId = t['id']); } else { edit(t); } },
                                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
