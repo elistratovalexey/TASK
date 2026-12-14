@@ -190,6 +190,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
   Timer? _indexTimer;
   Dataset? _statData;
   List<int> _stats = const [];
+  final Map<String, String> _subCache = {};
   Dataset? _indexData;
   SearchIndex? _index;
   Dataset? _treeData;
@@ -433,6 +434,32 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
     } else {
       edit();
     }
+  }
+
+  String _subtitleFor(Json t, String pname, List checklist, List attachments, bool conflict, String nl) {
+    final key = '${t['id']}|${t['updatedAt']}|${t['done']}|${conflict ? 1 : 0}';
+    final hit = _subCache[key];
+    if (hit != null) return hit;
+    final s = [
+      '$pname${t['priority'] == 2 ? ' • Высокий приоритет' : ''}',
+      if (t['due'] != null) 'Срок: ${dateLabel(t['due'])}',
+      if (t['reminder'] != null) 'Напомнить: ${dateLabel(t['reminder'])}',
+      if (t['repeat'] != 'none') repeatNames[t['repeat']]!,
+      if ((t['notes'] as String).isNotEmpty) t['notes'],
+      if (checklist.isNotEmpty) 'Чек-лист: ${checklist.where((x) => x['done'] == true).length}/${checklist.length}',
+      if (attachments.isNotEmpty) 'Вложений: ${attachments.length}',
+      if (dueMoves(t) > 0) 'Срок переносился: ${dueMoves(t)}',
+      'Оценка: ${estimateLabel(estimateOf(t))}',
+      if (involvedNames(c.data, t).isNotEmpty) 'Задействованы: ${involvedNames(c.data, t, short: true).join(', ')}',
+      if (t['waiting'] == true) 'Жду ответа: ${t['waitingFor'] ?? '—'}',
+      if (t['mit'] == true) '★ Главная задача дня',
+      if (workLabel(t) != null) workLabel(t)!,
+      if (!onTimeline(t)) 'Не на временной шкале',
+      if (conflict) 'Конфликт: редактирование временно заблокировано',
+    ].join(nl);
+    if (_subCache.length > 3000) _subCache.clear();
+    _subCache[key] = s;
+    return s;
   }
 
   Widget _emptyPane(String text) => Container(color: Theme.of(context).colorScheme.surface, child: Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(text, textAlign: TextAlign.center))));

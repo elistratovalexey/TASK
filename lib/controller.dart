@@ -727,6 +727,8 @@ class AppController extends ChangeNotifier {
       source = mailSource(settings);
       final letters = await source.fetch();
       final temp = Directory('${files.directory.path}/mail_tmp');
+      final writes = <(String, Json)>[];
+      final processed = <int>[];
       for (final mail in letters) {
         if (!settings.allowedSenders.contains(senderOf(mail.message))) {
           skipped++;
@@ -735,20 +737,29 @@ class AppController extends ChangeNotifier {
         if (isShoppingMail(mail.message)) {
           final list = shoppingFromMail(mail);
           if (!data.records.containsKey('purchase_list:${list['id']}')) {
-            await mutate((d) => d.write('purchase_list', list, device));
+            writes.add(('purchase_list', list));
             shopping++;
           }
-          await source.markProcessed(mail.uid);
+          processed.add(mail.uid);
           continue;
         }
         final id = mailTaskId(mail.message, mail.uid);
         if (!data.records.containsKey('task:$id')) {
-          final task = await taskFromMail(mail, files, temp);
-          await mutate((d) => d.write('task', task, device));
+          writes.add(('task', await taskFromMail(mail, files, temp)));
           created++;
         }
-        // Only after the task is saved locally.
-        await source.markProcessed(mail.uid);
+        processed.add(mail.uid);
+      }
+      // One snapshot for the whole batch instead of one write per letter.
+      if (writes.isNotEmpty) {
+        await mutate((d) {
+          for (final w in writes) {
+            d.write(w.$1, w.$2, device);
+          }
+        });
+      }
+      for (final uid in processed) {
+        await source.markProcessed(uid);
       }
       if (shopping > 0) {
         message =
