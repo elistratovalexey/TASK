@@ -190,7 +190,6 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
   Timer? _indexTimer;
   Dataset? _statData;
   List<int> _stats = const [];
-  final Map<String, String> _subCache = {};
   Dataset? _indexData;
   SearchIndex? _index;
   Dataset? _treeData;
@@ -437,9 +436,6 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
   }
 
   String _subtitleFor(Json t, String pname, List checklist, List attachments, bool conflict, String nl) {
-    final key = '${t['id']}|${t['updatedAt']}|${t['done']}|${conflict ? 1 : 0}';
-    final hit = _subCache[key];
-    if (hit != null) return hit;
     final s = [
       '$pname${t['priority'] == 2 ? ' • Высокий приоритет' : ''}',
       if (t['due'] != null) 'Срок: ${dateLabel(t['due'])}',
@@ -457,8 +453,6 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
       if (!onTimeline(t)) 'Не на временной шкале',
       if (conflict) 'Конфликт: редактирование временно заблокировано',
     ].join(nl);
-    if (_subCache.length > 3000) _subCache.clear();
-    _subCache[key] = s;
     return s;
   }
 
