@@ -66,6 +66,9 @@ class ProjectsSidebar extends StatefulWidget {
 
 class _ProjectsSidebarState extends State<ProjectsSidebar> {
   final expand = <String>{};
+  Dataset? _countsData;
+  Map<String, int> _counts = {};
+  List<int> _smartCounts = const [];
   AppController get c => widget.c;
   @override
   void initState() {
@@ -77,15 +80,33 @@ class _ProjectsSidebarState extends State<ProjectsSidebar> {
     final tree = ProjectTree(c.data.visible('project'));
     final noteTree = ProjectTree(c.data.visible('note'), nameKey: 'title');
     final tasks = c.data.visible('task');
+    if (_countsData != c.data) {
+      _countsData = c.data;
+      _counts = {};
+      for (final t in tasks) {
+        if (t['done'] != true) {
+          final pid = t['projectId'] as String? ?? '';
+          _counts[pid] = (_counts[pid] ?? 0) + 1;
+        }
+      }
+      final nowD = DateTime.now();
+      _smartCounts = [
+        tasks.where((t) => t['done'] != true).length,
+        tasks.where((t) => t['done'] != true && t['due'] != null && DateTime.parse(t['due']).toLocal().day == nowD.day).length,
+        tasks.where((t) => t['done'] != true && t['due'] != null && DateTime.parse(t['due']).isBefore(nowD)).length,
+        tasks.where((t) => t['priority'] == 2 && t['done'] != true).length,
+        tasks.where((t) => t['done'] == true).length,
+      ];
+    }
     final views = SavedSearchStore(c.prefs).all();
     final lists = purchaseLists(c.data).toList()..sort((a, b) => (b['date'] as String).compareTo(a['date'] as String));
     final shops = shopsById(c.data);
     final smart = [
-      ('Все', Icons.inbox_outlined, 'Все задачи', tasks.where((t) => t['done'] != true).length),
-      ('Сегодня', Icons.today_outlined, 'Сегодня', tasks.where((t) => t['done'] != true && t['due'] != null && DateTime.parse(t['due']).toLocal().day == DateTime.now().day).length),
-      ('Просроченные', Icons.warning_amber_outlined, 'Просроченные', tasks.where((t) => t['done'] != true && t['due'] != null && DateTime.parse(t['due']).isBefore(DateTime.now())).length),
-      ('Важные', Icons.star_outline, 'Важные', tasks.where((t) => t['priority'] == 2 && t['done'] != true).length),
-      ('Выполненные', Icons.check_circle_outline, 'Выполненные', tasks.where((t) => t['done'] == true).length),
+      ('Все', Icons.inbox_outlined, 'Все задачи', _smartCounts[0]),
+      ('Сегодня', Icons.today_outlined, 'Сегодня', _smartCounts[1]),
+      ('Просроченные', Icons.warning_amber_outlined, 'Просроченные', _smartCounts[2]),
+      ('Важные', Icons.star_outline, 'Важные', _smartCounts[3]),
+      ('Выполненные', Icons.check_circle_outline, 'Выполненные', _smartCounts[4]),
     ];
     Widget projLevel(List<Json> items, int depth) => Column(children: [
       for (final p in items)
@@ -102,7 +123,7 @@ class _ProjectsSidebarState extends State<ProjectsSidebar> {
                   : IconButton(iconSize: 18, icon: Icon(expand.contains(id) ? Icons.expand_more : Icons.chevron_right), onPressed: () => setState(() => expand.contains(id) ? expand.remove(id) : expand.add(id))),
               title: Text(p['name'] as String, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text('${tasks.where((t) => t['projectId'] == id && t['done'] != true).length}', style: Theme.of(context).textTheme.bodySmall),
+                Text('${_counts[id] ?? 0}', style: Theme.of(context).textTheme.bodySmall),
                 IconButton(iconSize: 18, tooltip: 'Действия с проектом', onPressed: () => widget.onProjectMenu(id), icon: const Icon(Icons.more_vert)),
               ]),
               onTap: () => widget.onProject(id),

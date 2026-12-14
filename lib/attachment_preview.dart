@@ -18,6 +18,14 @@ class AttachmentPreview extends StatelessWidget {
   final Json attachment;
   const AttachmentPreview({super.key, required this.c, required this.attachment});
 
+  static final Map<String, Future<File>> _fileCache = {};
+  static final Map<String, Future<String>> _docCache = {};
+  static final Map<String, Future<List<List<String>>>> _xlsCache = {};
+  String get cacheKey => attachment['sha256'] as String? ?? name;
+  Future<File> resolve() => _fileCache.putIfAbsent(cacheKey, _resolve);
+  Future<String> docText(File f) => _docCache.putIfAbsent(cacheKey, () => _docText(f));
+  Future<List<List<String>>> xlsRows(File f) => _xlsCache.putIfAbsent(cacheKey, () => _xlsRows(f));
+
   String get name => attachment['name'] as String? ?? 'файл';
   String get ext {
     final i = name.lastIndexOf('.');
@@ -38,12 +46,12 @@ class AttachmentPreview extends StatelessWidget {
                   ? Icons.table_chart_outlined
                   : Icons.insert_drive_file_outlined;
 
-  Future<File> resolve() async {
+  Future<File> _resolve() async {
     if (await c.files.available(attachment)) return c.files.file(attachment);
     return c.fetchAttachment(attachment);
   }
 
-  Future<String> docText(File f) async {
+  Future<String> _docText(File f) async {
     try {
       if (ext == 'csv' || ext == 'rtf') {
         final t = await f.readAsString();
@@ -64,7 +72,7 @@ class AttachmentPreview extends StatelessWidget {
     }
   }
 
-  Future<List<List<String>>> xlsRows(File f) async {
+  Future<List<List<String>>> _xlsRows(File f) async {
     try {
       if (ext == 'csv') {
         final lines = await f.readAsLines();

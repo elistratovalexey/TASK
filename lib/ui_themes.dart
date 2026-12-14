@@ -28,7 +28,7 @@ const palettes = <String, UiPalette>{
   'contrast': UiPalette(Color(0xFF000000), Color(0xFF0A0A0A), Color(0xFF111111), Color(0xFF1A1A1A), Color(0xFF3A3A3A), Color(0xFFFFFFFF), Color(0xFFDDDDDD), Color(0xFFAAAAAA), Color(0xFFFFD400), Brightness.dark),
 };
 
-ThemeData buildUiTheme(String id, Color accent) {
+ThemeData _buildUiThemeUncached(String id, Color accent) {
   final p = palettes[id] ?? palettes['graphite']!;
   final onAcc = accent.computeLuminance() > 0.5 ? Colors.black : Colors.white;
   final scheme = ColorScheme(
@@ -89,4 +89,10 @@ ThemeData buildUiTheme(String id, Color accent) {
     progressIndicatorTheme: ProgressIndicatorThemeData(color: accent),
     textTheme: (p.brightness == Brightness.dark ? typo.white : typo.black).apply(bodyColor: p.ink, displayColor: p.ink),
   );
+}
+
+final Map<String, ThemeData> _themeCache = {};
+ThemeData buildUiTheme(String id, Color accent) {
+  final key = '$id|${accent.value}';
+  return _themeCache.putIfAbsent(key, () => _buildUiThemeUncached(id, accent));
 }

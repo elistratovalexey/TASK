@@ -57,6 +57,8 @@ class NotesColumn extends StatefulWidget {
 class _NotesColumnState extends State<NotesColumn> {
   final expanded = <String>{};
   String query = '';
+  Dataset? _td;
+  ProjectTree? _tt;
   AppController get c => widget.c;
   @override
   void initState() {
@@ -66,7 +68,11 @@ class _NotesColumnState extends State<NotesColumn> {
   @override
   Widget build(BuildContext context) {
     final notes = c.data.visible('note');
-    final tree = ProjectTree(notes, nameKey: 'title');
+    if (_td != c.data) {
+      _td = c.data;
+      _tt = ProjectTree(notes, nameKey: 'title');
+    }
+    final tree = _tt!;
     final q = query.trim().toLowerCase();
     final rows = <({Json note, int depth})>[];
     void walk(Json n, int depth) {

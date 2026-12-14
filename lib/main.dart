@@ -186,6 +186,14 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
   final knowledge = GlobalKey<KnowledgeViewState>();
   final shopping = GlobalKey<ShoppingViewState>();
   Timer? _calTimer;
+  Timer? _widgetTimer;
+  Dataset? _indexData;
+  SearchIndex? _index;
+  Dataset? _treeData;
+  ProjectTree? _tree;
+  Dataset? _visData;
+  String _visKey = '';
+  List<Json> _vis = const [];
 
   @override
   void initState() {
@@ -197,7 +205,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
       hotKeyManager.register(HotKey(key: LogicalKeyboardKey.keyN, modifiers: [HotKeyModifier.control, HotKeyModifier.alt]), keyDownHandler: (_) => _quickAdd());
     }
     if (Platform.isAndroid) {
-      c.addListener(() => WidgetSync.update(c));
+      c.addListener(_scheduleWidgetSync);
       WidgetSync.update(c);
     }
     final s = pendingShortcut;
@@ -219,7 +227,9 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     _calTimer?.cancel();
+    _widgetTimer?.cancel();
     c.removeListener(_scheduleCalSync);
+    c.removeListener(_scheduleWidgetSync);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -305,9 +315,26 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
       return;
     }
     await c.sync();
+    if (!mounted) return;
+    final err = c.syncError;
+    final msg = err != null
+        ? 'Синхронизация не выполнена: $err'
+        : (c.message ?? 'Синхронизация завершена.');
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(msg),
+      backgroundColor: err != null ? Theme.of(context).colorScheme.error : null,
+      behavior: SnackBarBehavior.floating,
+      duration: const Duration(seconds: 5),
+    ));
   }
 
   Future<void> settings() => Navigator.push(context, MaterialPageRoute(builder: (_) => SettingsPage(controller: c)));
+
+  void _scheduleWidgetSync() {
+    if (!Platform.isAndroid) return;
+    _widgetTimer?.cancel();
+    _widgetTimer = Timer(const Duration(seconds: 2), () => WidgetSync.update(c));
+  }
 
   void _scheduleCalSync() {
     final on = c.prefs.getBool('caldav_enabled') ?? ((c.prefs.getString('intake_user') ?? '').isNotEmpty);
@@ -426,34 +453,47 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final narrow = MediaQuery.sizeOf(context).width < 430;
-    final projects = c.data.visible('project');
-    final tree = ProjectTree(projects);
+    if (_treeData != c.data) {
+      _treeData = c.data;
+      _tree = ProjectTree(c.data.visible('project'));
+    }
+    final tree = _tree!;
     final selected = tree.byId.containsKey(projectId) ? projectId : '';
     final scope = selected.isEmpty ? null : tree.subtree(selected);
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final visible = c.data.visible('task').where((t) {
-      if (scope != null && !scope.contains(t['projectId'])) return false;
-      if (personId.isNotEmpty && !((t['people'] as List?) ?? const []).contains(personId)) return false;
-      final ids = searchIds;
-      if (ids != null && !ids.contains(t['id'])) return false;
-      final due = t['due'] == null ? null : DateTime.parse(t['due']).toLocal();
-      switch (filter) {
-        case 'Активные': return t['done'] != true;
-        case 'Сегодня': return t['done'] != true && due != null && !due.isBefore(today) && due.isBefore(DateTime(now.year, now.month, now.day + 1));
-        case 'Ближайшие': return t['done'] != true && due != null && !due.isBefore(today) && due.isBefore(DateTime(now.year, now.month, now.day + 8));
-        case 'Просроченные': return t['done'] != true && due != null && due.isBefore(now);
-        case 'Важные': return t['done'] != true && t['priority'] == 2;
-        case 'Выполненные': return t['done'] == true;
-        default: return true;
-      }
-    }).toList()..sort((a, b) {
-      final done = (a['done'] == true ? 1 : 0).compareTo(b['done'] == true ? 1 : 0);
-      if (done != 0) return done;
-      final ad = a['due'] == null ? DateTime(9999) : DateTime.parse(a['due']);
-      final bd = b['due'] == null ? DateTime(9999) : DateTime.parse(b['due']);
-      return ad.compareTo(bd);
-    });
+    final visKey = '$filter|$selected|$personId|${searchIds?.length ?? -1}|${searchIds?.hashCode ?? 0}';
+    if (_visData != c.data || _visKey != visKey) {
+      _visData = c.data;
+      _visKey = visKey;
+      final filtered = c.data.visible('task').where((t) {
+        if (scope != null && !scope.contains(t['projectId'])) return false;
+        if (personId.isNotEmpty && !((t['people'] as List?) ?? const []).contains(personId)) return false;
+        final ids = searchIds;
+        if (ids != null && !ids.contains(t['id'])) return false;
+        final due = t['due'] == null ? null : DateTime.parse(t['due']).toLocal();
+        switch (filter) {
+          case 'Активные': return t['done'] != true;
+          case 'Сегодня': return t['done'] != true && due != null && !due.isBefore(today) && due.isBefore(DateTime(now.year, now.month, now.day + 1));
+          case 'Ближайшие': return t['done'] != true && due != null && !due.isBefore(today) && due.isBefore(DateTime(now.year, now.month, now.day + 8));
+          case 'Просроченные': return t['done'] != true && due != null && due.isBefore(now);
+          case 'Важные': return t['done'] != true && t['priority'] == 2;
+          case 'Выполненные': return t['done'] == true;
+          default: return true;
+        }
+      }).toList();
+      final keyed = filtered.map((t) => (t: t, done: t['done'] == true ? 1 : 0, due: t['due'] == null ? DateTime(9999) : DateTime.parse(t['due']))).toList();
+      keyed.sort((a, b) {
+        if (a.done != b.done) return a.done.compareTo(b.done);
+        return a.due.compareTo(b.due);
+      });
+      _vis = keyed.map((e) => e.t).toList();
+    }
+    final visible = _vis;
+    if (_indexData != c.data) {
+      _indexData = c.data;
+      _index = SearchIndex.build(c.data.visible('task') + c.data.visible('note'));
+    }
     return Scaffold(
       drawer: Drawer(child: SafeArea(child: ProjectsSidebar(c: c, tab: tab, onTab: (v) => setState(() => tab = v), onCreateRecord: createRecord, selectedId: tab == 1 ? readNoteId : tab == 2 ? readListId : readId, onSelect: (id) => setState(() { if (tab == 1) readNoteId = id; else if (tab == 2) readListId = id; else readId = id; }), project: projectId, filter: filter, personId: personId, onPerson: (v) => setState(() => personId = v), onCreateProject: project, onProjectMenu: projectMenu, onApplyView: applySavedView, onDeleteView: deleteSavedView, onProject: (v) { setState(() => projectId = v); Navigator.pop(context); }, onFilter: (v) { setState(() => filter = v); Navigator.pop(context); }))),
       appBar: AppBar(
@@ -591,7 +631,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
                   if (c.data.conflicts.isNotEmpty)
                     ListTile(leading: const Icon(Icons.warning_amber), title: Text('Конфликтов: ${c.data.conflicts.length}'), subtitle: const Text('Правки сохранены. Выберите нужные версии.'), trailing: const Icon(Icons.chevron_right), onTap: c.busy ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => ConflictsPage(controller: c)))),
                   ProjectFilterBar(c: c, project: selected, onChanged: (v) => setState(() => projectId = v)),
-                  Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: SearchPanel(index: SearchIndex.build(c.data.visible('task') + c.data.visible('note')), store: SavedSearchStore(c.prefs), onResults: (r) => setState(() => searchIds = r.map((e) => e['id'] as String).toSet()))),
+                  Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: SearchPanel(index: _index!, store: SavedSearchStore(c.prefs), onResults: (r) => setState(() => searchIds = r.map((e) => e['id'] as String).toSet()))),
                   SingleChildScrollView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.all(8), child: Row(children: [
                     for (final f in ['Все', 'Активные', 'Сегодня', 'Ближайшие', 'Просроченные', 'Выполненные'])
                       Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: ChoiceChip(label: Text(f), selected: filter == f, onSelected: (_) => setState(() => filter = f))),
