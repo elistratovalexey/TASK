@@ -187,6 +187,9 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
   final shopping = GlobalKey<ShoppingViewState>();
   Timer? _calTimer;
   Timer? _widgetTimer;
+  Timer? _indexTimer;
+  Dataset? _statData;
+  List<int> _stats = const [];
   Dataset? _indexData;
   SearchIndex? _index;
   Dataset? _treeData;

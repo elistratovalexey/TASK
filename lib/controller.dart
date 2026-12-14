@@ -121,6 +121,8 @@ class AppController extends ChangeNotifier {
     _disposed = true;
     _debounce?.cancel();
     _periodic?.cancel();
+    _notifyTimer?.cancel();
+    _scheduleTimer?.cancel();
     super.dispose();
   }
 
@@ -155,7 +157,7 @@ class AppController extends ChangeNotifier {
   Future<void> persist(Dataset value, {bool fromSync = false}) async {
     await repository.save(value);
     data = value;
-    await schedule();
+    _scheduleSoon();
     notifyListeners();
     if (!fromSync) _changed();
   }
@@ -274,9 +276,29 @@ class AppController extends ChangeNotifier {
   bool _again = false;
   bool _disposed = false;
 
+  Timer? _notifyTimer;
+  bool _notifyPending = false;
+  Timer? _scheduleTimer;
+
   @override
   void notifyListeners() {
-    if (!_disposed) super.notifyListeners();
+    if (_disposed) return;
+    if (syncing) {
+      if (_notifyPending) return;
+      _notifyPending = true;
+      _notifyTimer?.cancel();
+      _notifyTimer = Timer(const Duration(milliseconds: 250), () {
+        _notifyPending = false;
+        if (!_disposed) super.notifyListeners();
+      });
+      return;
+    }
+    super.notifyListeners();
+  }
+
+  void _scheduleSoon() {
+    _scheduleTimer?.cancel();
+    _scheduleTimer = Timer(const Duration(seconds: 1), () => schedule());
   }
 
   /// Starts synchronization. If one is already running, another pass is
