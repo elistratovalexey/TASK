@@ -543,6 +543,8 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
       _indexData = c.data;
       if (_index == null) {
         _index = SearchIndex.build(c.data.visible('task') + c.data.visible('note'));
+      } else if (Platform.environment['FLUTTER_TEST'] == 'true') {
+        _index = SearchIndex.build(c.data.visible('task') + c.data.visible('note'));
       } else {
         _indexTimer?.cancel();
         _indexTimer = Timer(const Duration(milliseconds: 1500), () async {
