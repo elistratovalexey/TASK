@@ -280,6 +280,25 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
     }),
   ));
 
+  Future<void> deleteAllInbox() async {
+    final list = c.inboxTasks;
+    if (list.isEmpty) return;
+    final yes = await confirm(
+      context,
+      'Удалить все задачи из почты?',
+      'Будет удалено задач: ${list.length}. Они исчезнут на всех устройствах после синхронизации. Перед удалением сохраняется автоматическая копия.',
+      action: 'Удалить',
+    );
+    if (!yes) return;
+    await c.run(() async {
+      await c.mutate((d) {
+        for (final t in list) {
+          d.write('task', t, c.device, deleted: true);
+        }
+      });
+    });
+  }
+
   Future<void> triage() async {
     final seen = <String>{};
     while (mounted) {
