@@ -681,7 +681,33 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
                   if (c.syncError != null && !c.syncing) _notice('Автосинхронизация: ${c.syncError}', Icons.sync_problem),
                   if (c.mailError != null && !c.checkingMail) _notice('Почта: ${c.mailError}', Icons.mail_lock_outlined),
                   if (c.inboxTasks.isNotEmpty)
-                    Card(margin: const EdgeInsets.fromLTRB(12, 8, 12, 0), color: Theme.of(context).colorScheme.primaryContainer, child: ListTile(leading: const Icon(Icons.move_to_inbox), title: Text('Из почты: ${c.inboxTasks.length} — выберите проект и сроки'), trailing: FilledButton(onPressed: c.busy ? null : triage, child: const Text('Разобрать')))),
+                    Card(
+                      margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                      color: Theme.of(context).colorScheme.primaryContainer,
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Row(children: [
+                            const Icon(Icons.move_to_inbox),
+                            const SizedBox(width: 10),
+                            Expanded(child: Text('Из почты: ${c.inboxTasks.length} — выберите проект и сроки', style: const TextStyle(fontWeight: FontWeight.w600))),
+                          ]),
+                          const SizedBox(height: 10),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                              FilledButton(onPressed: c.busy ? null : triage, child: const Text('Разобрать')),
+                              const SizedBox(height: 6),
+                              OutlinedButton.icon(
+                                onPressed: c.busy ? null : deleteAllInbox,
+                                icon: const Icon(Icons.delete_outline, size: 18),
+                                label: const Text('Удалить все'),
+                              ),
+                            ]),
+                          ),
+                        ]),
+                      ),
+                    ),
                   if (c.data.conflicts.isNotEmpty)
                     ListTile(leading: const Icon(Icons.warning_amber), title: Text('Конфликтов: ${c.data.conflicts.length}'), subtitle: const Text('Правки сохранены. Выберите нужные версии.'), trailing: const Icon(Icons.chevron_right), onTap: c.busy ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => ConflictsPage(controller: c)))),
                   ProjectFilterBar(c: c, project: selected, onChanged: (v) => setState(() => projectId = v)),
