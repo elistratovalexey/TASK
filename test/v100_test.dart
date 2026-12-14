@@ -423,7 +423,6 @@ void main() {
       await tester.tap(find.byTooltip('Ещё'));
       await tester.pumpAndSettle();
       expect(find.text('Задачи в Excel на почту'), findsOneWidget);
-      expect(find.text('Проверить обновление'), findsOneWidget);
       await tester.tap(find.text('Задачи в Excel на почту'));
       await tester.pumpAndSettle();
       expect(find.text('Задач в файле: 2'), findsOneWidget);

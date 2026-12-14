@@ -611,8 +611,8 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
                 settings();
               } else if (v == 'features') {
                 Navigator.push(context, MaterialPageRoute(builder: (_) => FeaturesPage(controller: c)));
-              } else if (v == 'excel' || v == 'update') {
-                showDialog<void>(context: context, builder: (_) => v == 'excel' ? ExportDialog(controller: c) : UpdateDialog(controller: c));
+              } else if (v == 'excel') {
+                showDialog<void>(context: context, builder: (_) => ExportDialog(controller: c));
               } else if (v == 'habits') {
                 Navigator.push(context, MaterialPageRoute(builder: (_) => HabitsPage(controller: c)));
               } else if (v == 'matrix') {
@@ -645,7 +645,6 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
               PopupMenuItem(value: 'today_review', child: ListTile(leading: Icon(Icons.today), title: Text('Обзор дня'))),
               PopupMenuItem(value: 'kanban', child: ListTile(leading: Icon(Icons.view_kanban), title: Text('Kanban'))),
               PopupMenuItem(value: 'excel', child: ListTile(leading: Icon(Icons.table_view_outlined), title: Text('Задачи в Excel на почту'))),
-              PopupMenuItem(value: 'update', child: ListTile(leading: Icon(Icons.system_update_outlined), title: Text('Проверить обновление'))),
               PopupMenuItem(value: 'github', child: ListTile(leading: Icon(Icons.system_update_outlined), title: Text('Обновление через GitHub'))),
               PopupMenuItem(value: 'habits', child: ListTile(leading: Icon(Icons.local_fire_department_outlined), title: Text('Привычки'))),
               PopupMenuItem(value: 'matrix', child: ListTile(leading: Icon(Icons.grid_view_outlined), title: Text('Матрица Эйзенхауэра'))),
