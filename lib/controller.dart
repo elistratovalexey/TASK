@@ -297,6 +297,7 @@ class AppController extends ChangeNotifier {
   }
 
   void _scheduleSoon() {
+    if (!notifications) return;
     _scheduleTimer?.cancel();
     _scheduleTimer = Timer(const Duration(seconds: 1), () => schedule());
   }
