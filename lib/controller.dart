@@ -764,6 +764,29 @@ class AppController extends ChangeNotifier {
     ).whenComplete(() => _mailRun = null);
   }
 
+  /// Moves every waiting letter of allowed senders to the processed folder.
+  /// Used by «Удалить все» so deleted inbox tasks never return as new batches.
+  Future<int> purgeInboxMail() async {
+    if (!intakeEnabled) return 0;
+    MailSource? source;
+    var moved = 0;
+    try {
+      final settings = await mailSettings();
+      source = mailSource(settings);
+      final letters = await source.fetch(max: 500);
+      for (final mail in letters) {
+        if (!settings.allowedSenders.contains(senderOf(mail.message))) continue;
+        await source.markProcessed(mail.uid);
+        moved++;
+      }
+    } catch (e) {
+      mailError = '$e';
+    } finally {
+      await source?.close();
+    }
+    return moved;
+  }
+
   Future<int> _checkMail({required bool silent}) async {
     checkingMail = true;
     mailError = null;

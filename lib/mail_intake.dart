@@ -291,6 +291,7 @@ Future<Json> taskFromMail(
     'source': {
       'from': from?.email ?? '',
       'subject': m.decodeSubject() ?? '',
+      'uid': mail.uid,
       if (date != null) 'receivedAt': date.toUtc().toIso8601String(),
     },
   };

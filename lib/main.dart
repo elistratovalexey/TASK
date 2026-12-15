@@ -296,6 +296,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
           d.write('task', t, c.device, deleted: true);
         }
       });
+      await c.purgeInboxMail();
     });
   }
 
