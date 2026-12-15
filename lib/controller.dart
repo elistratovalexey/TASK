@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -83,6 +84,7 @@ class AppController extends ChangeNotifier {
         throw StateError('Не сохранён ID устройства');
       }
       data = await repository.load(prefs);
+      _dedupeConflicts(data);
       ready = true;
       await schedule();
       configureAutoSync();
@@ -227,6 +229,7 @@ class AppController extends ChangeNotifier {
     if (data.conflicted('task', task['id'])) {
       throw StateError('Сначала разрешите конфликт задачи.');
     }
+    if (task['done'] == true) return; // idempotent: no second rollover
     await mutate((d) => d.complete(task, device));
   });
 
@@ -296,6 +299,20 @@ class AppController extends ChangeNotifier {
     super.notifyListeners();
   }
 
+  /// Identical parallel versions (same data, different timestamps/devices)
+  /// are not a real conflict: keep only the newest one.
+  void _dedupeConflicts(Dataset d) {
+    for (final key in d.conflicts.toList()) {
+      final vs = d.records[key];
+      if (vs == null || vs.length < 2) continue;
+      final first = jsonEncode(vs.first['data']);
+      if (vs.every((v) => jsonEncode(v['data']) == first)) {
+        vs.sort((a, b) => (a['updatedAt'] as String).compareTo(b['updatedAt'] as String));
+        d.records[key] = [vs.last];
+      }
+    }
+  }
+
   void _scheduleSoon() {
     if (!notifications) return;
     _scheduleTimer?.cancel();
@@ -347,6 +364,7 @@ class AppController extends ChangeNotifier {
       final remoteEncoded = remote.encode();
       await locked(() async {
         final merged = data.merge(remote);
+        _dedupeConflicts(merged);
         if (merged.encode() != data.encode()) {
           await persist(merged, fromSync: true);
         }

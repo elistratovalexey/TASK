@@ -1910,7 +1910,24 @@ class ConflictsPage extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: controller,
     builder: (_, _) => Scaffold(
-      appBar: AppBar(title: const Text('Конфликтующие версии')),
+      appBar: AppBar(
+        title: const Text('Конфликтующие версии'),
+        actions: [
+          TextButton(
+            onPressed: controller.busy || controller.data.conflicts.isEmpty
+                ? null
+                : () async {
+                    for (final key in controller.data.conflicts.toList()) {
+                      final vs = controller.data.records[key];
+                      if (vs == null || vs.isEmpty) continue;
+                      vs.sort((a, b) => (a['updatedAt'] as String).compareTo(b['updatedAt'] as String));
+                      await controller.resolve(key, vs.last);
+                    }
+                  },
+            child: const Text('Новые для всех'),
+          ),
+        ],
+      ),
       body: controller.data.conflicts.isEmpty
           ? const Center(child: Text('Конфликтов нет'))
           : ListView(
