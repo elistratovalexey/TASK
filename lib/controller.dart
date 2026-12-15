@@ -305,6 +305,12 @@ class AppController extends ChangeNotifier {
     for (final key in d.conflicts.toList()) {
       final vs = d.records[key];
       if (vs == null || vs.length < 2) continue;
+      final deleted = vs.where((v) => v['deleted'] == true).toList();
+      if (deleted.isNotEmpty && vs.any((v) => v['deleted'] != true)) {
+        deleted.sort((a, b) => (a['updatedAt'] as String).compareTo(b['updatedAt'] as String));
+        d.records[key] = [deleted.last];
+        continue;
+      }
       final first = jsonEncode(vs.first['data']);
       if (vs.every((v) => jsonEncode(v['data']) == first)) {
         vs.sort((a, b) => (a['updatedAt'] as String).compareTo(b['updatedAt'] as String));
@@ -362,8 +368,24 @@ class AppController extends ChangeNotifier {
         remote = remote.merge(await store.read(id));
       }
       final remoteEncoded = remote.encode();
+      final localDeleted = <String, String>{};
+      for (final e in data.records.entries) {
+        for (final v in e.value) {
+          if (v['deleted'] == true) localDeleted[e.key] = v['updatedAt'] as String;
+        }
+      }
       await locked(() async {
         final merged = data.merge(remote);
+        for (final e in localDeleted.entries) {
+          final vs = merged.records[e.key];
+          if (vs == null || vs.isEmpty) continue;
+          if (vs.every((v) => v['deleted'] != true)) {
+            final alive = vs.last;
+            if ((alive['updatedAt'] as String).compareTo(e.value) <= 0) {
+              merged.records[e.key] = [ {...alive, 'deleted': true, 'updatedAt': e.value} ];
+            }
+          }
+        }
         _dedupeConflicts(merged);
         if (merged.encode() != data.encode()) {
           await persist(merged, fromSync: true);
