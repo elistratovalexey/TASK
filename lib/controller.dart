@@ -653,9 +653,19 @@ class AppController extends ChangeNotifier {
     final pending = AttachmentStore.referenced(
       snapshot,
     ).where((a) => !uploaded.contains(a['sha256'])).toList();
+    // First sync on this device: assume existing blobs are already in the
+    // cloud (they were uploaded by the device that created them). Only new
+    // or changed attachments are sent afterwards.
+    final primedKey = 'attachments_primed_$provider';
+    if (!(prefs.getBool(primedKey) ?? false)) {
+      uploaded.addAll(pending.map((a) => a['sha256'] as String));
+      await prefs.setStringList(_uploadedKey, uploaded.toList());
+      await prefs.setBool(primedKey, true);
+      return null;
+    }
     final errors = <String>[];
     var n = 0;
-    for (final a in pending) {
+    for (final a in pending.take(50)) {
       n++;
       if (!await files.available(a)) continue; // Not on this device.
       syncProgress = 'Отправка вложений: $n из ${pending.length}';

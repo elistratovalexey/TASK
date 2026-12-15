@@ -699,6 +699,11 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
                               FilledButton(onPressed: c.busy ? null : triage, child: const Text('Разобрать')),
                               const SizedBox(height: 6),
                               OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
+                                  iconColor: Theme.of(context).colorScheme.onPrimaryContainer,
+                                  side: BorderSide(color: Theme.of(context).colorScheme.onPrimaryContainer),
+                                ),
                                 onPressed: c.busy ? null : deleteAllInbox,
                                 icon: const Icon(Icons.delete_outline, size: 18),
                                 label: const Text('Удалить все'),
