@@ -513,17 +513,24 @@ class AppController extends ChangeNotifier {
     if (emails.isEmpty) throw StateError('Нет email');
     final tree = ProjectTree(data.visible('project'));
     final nl = String.fromCharCode(10);
+    String dl(String? iso) {
+      if (iso == null) return '—';
+      final d = DateTime.parse(iso).toLocal();
+      String two(int n) => n.toString().padLeft(2, '0');
+      return '${two(d.day)}.${two(d.month)}.${d.year} ${two(d.hour)}:${two(d.minute)}';
+    }
+    const repeats = {'none': 'Нет', 'daily': 'Ежедневно', 'weekly': 'Еженедельно', 'monthly': 'Ежемесячно'};
     final b = StringBuffer()
       ..write('Задача: ${task['title']}$nl')
       ..write('Проект: ${tree.byId.containsKey(task['projectId']) ? tree.path(task['projectId']) : '—'}$nl')
       ..write('Статус: ${task['done'] == true ? 'Выполнена' : 'Активна'}$nl')
       ..write('Приоритет: ${const {0: 'Низкий', 1: 'Обычный', 2: 'Высокий'}[task['priority']] ?? 'Обычный'}$nl')
-      ..write('Срок: ${dateLabel(task['due'])}$nl')
-      ..write('Напоминание: ${dateLabel(task['reminder'])}$nl')
-      ..write('Повторение: ${repeatNames[task['repeat']] ?? 'Нет'}$nl')
+      ..write('Срок: ${dl(task['due'])}$nl')
+      ..write('Напоминание: ${dl(task['reminder'])}$nl')
+      ..write('Повторение: ${repeats[task['repeat']] ?? 'Нет'}$nl')
       ..write('Оценка: ${estimateLabel(estimateOf(task))}$nl');
-    if (task['startedAt'] != null) b.write('Начало: ${dateLabel(task['startedAt'])}$nl');
-    if (task['finishedAt'] != null) b.write('Окончание: ${dateLabel(task['finishedAt'])}$nl');
+    if (task['startedAt'] != null) b.write('Начало: ${dl(task['startedAt'])}$nl');
+    if (task['finishedAt'] != null) b.write('Окончание: ${dl(task['finishedAt'])}$nl');
     final ck = (task['checklist'] as List?) ?? const [];
     if (ck.isNotEmpty) {
       b.write('Чек-лист:$nl');

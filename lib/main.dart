@@ -1378,12 +1378,15 @@ class _SettingsPageState extends State<SettingsPage> {
   );
   String status = '';
   bool credentialsReady = false;
-  late String smtpProvider = c.prefs.getString('smtp_provider') ?? 'mail.ru';
-  final smtpUser = TextEditingController(text: c.prefs.getString('smtp_user') ?? '');
-  final smtpPass = TextEditingController();
+  late String smtpProvider;
+  late final TextEditingController smtpUser;
+  late final TextEditingController smtpPass;
   @override
   void initState() {
     super.initState();
+    smtpProvider = c.prefs.getString('smtp_provider') ?? 'mail.ru';
+    smtpUser = TextEditingController(text: c.prefs.getString('smtp_user') ?? '');
+    smtpPass = TextEditingController();
     load();
   }
 
