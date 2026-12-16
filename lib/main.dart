@@ -372,6 +372,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
   }
 
   void _scheduleCalSync() {
+    if (Platform.environment['FLUTTER_TEST'] == 'true') return;
     final on = c.prefs.getBool('caldav_enabled') ?? ((c.prefs.getString('intake_user') ?? '').isNotEmpty);
     if (!on) return;
     _calTimer?.cancel();

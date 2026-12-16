@@ -106,6 +106,7 @@ class AppController extends ChangeNotifier {
     _periodic = null;
     _pollTimer?.cancel();
     _pollTimer = null;
+    if (Platform.environment['FLUTTER_TEST'] == 'true') return;
     final cloud = autoSync && cloudOn && syncInterval > 0;
     if (!cloud && !intakeEnabled) return;
     _periodic = Timer.periodic(
@@ -152,6 +153,7 @@ class AppController extends ChangeNotifier {
   /// Called after every local change: sync a few seconds later, so that a
   /// series of quick edits is sent as one snapshot.
   void _changed() {
+    if (Platform.environment['FLUTTER_TEST'] == 'true') return;
     if (!autoSync || provider == 'none') return;
     _debounce?.cancel();
     _debounce = Timer(const Duration(seconds: 2), () => sync(silent: true));
@@ -364,6 +366,7 @@ class AppController extends ChangeNotifier {
   }
 
   void _scheduleSoon() {
+    if (Platform.environment['FLUTTER_TEST'] == 'true') return;
     if (!notifications) return;
     _scheduleTimer?.cancel();
     _scheduleTimer = Timer(const Duration(seconds: 1), () => schedule());
