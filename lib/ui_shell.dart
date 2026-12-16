@@ -9,6 +9,7 @@ import 'people.dart';
 import 'search_store.dart';
 import 'shopping.dart';
 import 'shopping_model.dart';
+import 'search.dart';
 import 'search_ui.dart';
 import 'ui_columns.dart';
 import 'ui_themes.dart';
