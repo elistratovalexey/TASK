@@ -295,6 +295,7 @@ class TaskReadPane extends StatelessWidget {
           Wrap(spacing: 8, children: [
             FilledButton.icon(onPressed: () => c.complete(task), icon: const Icon(Icons.check), label: Text(task['done'] == true ? 'Вернуть' : 'Выполнить')),
             OutlinedButton.icon(onPressed: onEdit, icon: const Icon(Icons.edit_outlined), label: const Text('Изменить')),
+            OutlinedButton.icon(onPressed: () => c.sendTaskToPeople(task), icon: const Icon(Icons.send_outlined), label: const Text('Отправить задействованным')),
             OutlinedButton.icon(onPressed: () async { await c.save('task', task, deleted: true); onClose(); }, icon: const Icon(Icons.delete_outline), label: const Text('Удалить')),
           ]),
           const SizedBox(height: 16),

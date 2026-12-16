@@ -490,6 +490,30 @@ ExportMail buildExportMessage({
   return ExportMail(from, to, raw.toString());
 }
 
+/// Plain-text e-mail (task notification) without attachments.
+ExportMail buildTextMessage({
+  required String from,
+  required String to,
+  required String subject,
+  required String text,
+  DateTime? now,
+}) {
+  final at = now ?? DateTime.now();
+  final id = '${at.microsecondsSinceEpoch}.task@project-reminders';
+  final toHeader = to.split(',').map((e) => '<${e.trim()}>').join(', ');
+  final raw = StringBuffer()
+    ..write('From: ${_word('Мои проекты')} <$from>\r\n')
+    ..write('To: $toHeader\r\n')
+    ..write('Subject: ${_word(subject)}\r\n')
+    ..write('Date: ${_rfcDate(at)}\r\n')
+    ..write('Message-ID: <$id>\r\n')
+    ..write('MIME-Version: 1.0\r\n')
+    ..write('Content-Type: text/plain; charset=utf-8\r\n')
+    ..write('Content-Transfer-Encoding: base64\r\n\r\n')
+    ..write(_b64Lines(utf8.encode(text)));
+  return ExportMail(from, to, raw.toString());
+}
+
 /// Sending interface (replaced by a fake in tests).
 typedef MailSender = Future<void> Function(SmtpSettings s, ExportMail m);
 
@@ -501,7 +525,7 @@ Future<void> sendBySmtp(SmtpSettings s, ExportMail mail) async {
     if (s.port != 465) await client.startTls();
     await client.authenticate(s.user, s.password, AuthMechanism.login);
     await client.sendMessageText(mail.raw, MailAddress(null, mail.from), [
-      MailAddress(null, mail.to),
+      for (final e in mail.to.split(',')) MailAddress(null, e.trim()),
     ]);
   } on SmtpException catch (e) {
     throw StateError('Почтовый сервер ${s.host} отказал: ${e.message ?? e}');

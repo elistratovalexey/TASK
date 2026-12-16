@@ -23,6 +23,13 @@ String canonical(dynamic value) {
   return jsonEncode(value);
 }
 
+/// SMTP presets for the task-sending mailbox settings.
+const smtpPresets = <String, ({String host, int port})>{
+  'mail.ru': (host: 'smtp.mail.ru', port: 465),
+  'yandex.ru': (host: 'smtp.yandex.ru', port: 465),
+  'gmail.com': (host: 'smtp.gmail.com', port: 465),
+};
+
 /// Record kinds. 'note' = knowledge base entry (since 0.4.0).
 const recordKinds = [
   'project',
@@ -167,6 +174,11 @@ class Dataset {
           (d['position'] is! String ||
               (d['position'] as String).length > 200)) {
         throw const FormatException('Некорректная должность');
+      }
+      if (d['email'] != null &&
+          (!text('email') ||
+              !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(d['email'] as String))) {
+        throw const FormatException('Некорректный email');
       }
       return;
     }

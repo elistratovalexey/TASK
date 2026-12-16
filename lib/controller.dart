@@ -9,6 +9,7 @@ import 'attachments.dart';
 import 'cloud.dart';
 import 'mail_intake.dart';
 import 'export.dart';
+import 'people.dart';
 import 'planner.dart';
 import 'shopping_model.dart';
 import 'updates.dart';
@@ -490,6 +491,62 @@ class AppController extends ChangeNotifier {
     });
     return ok ? id : null;
   }
+
+  /// Sends the full task card by e-mail to every involved person.
+  Future<bool> sendTaskToPeople(Json task) => run(() async {
+    final ids = (task['people'] as List?) ?? const [];
+    final byId = peopleById(data);
+    final missing = <String>[];
+    final emails = <String>[];
+    for (final id in ids) {
+      final p = byId[id];
+      if (p == null) continue;
+      final e = ((p['email'] as String?) ?? '').trim();
+      if (e.isEmpty) {
+        missing.add(p['name'] as String);
+      } else if (!emails.contains(e)) {
+        emails.add(e);
+      }
+    }
+    if (ids.isEmpty) throw StateError('Нет email: задействованные не указаны');
+    if (missing.isNotEmpty) throw StateError('Нет email: ${missing.join(', ')}');
+    if (emails.isEmpty) throw StateError('Нет email');
+    final tree = ProjectTree(data.visible('project'));
+    final nl = String.fromCharCode(10);
+    final b = StringBuffer()
+      ..write('Задача: ${task['title']}$nl')
+      ..write('Проект: ${tree.byId.containsKey(task['projectId']) ? tree.path(task['projectId']) : '—'}$nl')
+      ..write('Статус: ${task['done'] == true ? 'Выполнена' : 'Активна'}$nl')
+      ..write('Приоритет: ${const {0: 'Низкий', 1: 'Обычный', 2: 'Высокий'}[task['priority']] ?? 'Обычный'}$nl')
+      ..write('Срок: ${dateLabel(task['due'])}$nl')
+      ..write('Напоминание: ${dateLabel(task['reminder'])}$nl')
+      ..write('Повторение: ${repeatNames[task['repeat']] ?? 'Нет'}$nl')
+      ..write('Оценка: ${estimateLabel(estimateOf(task))}$nl');
+    if (task['startedAt'] != null) b.write('Начало: ${dateLabel(task['startedAt'])}$nl');
+    if (task['finishedAt'] != null) b.write('Окончание: ${dateLabel(task['finishedAt'])}$nl');
+    final ck = (task['checklist'] as List?) ?? const [];
+    if (ck.isNotEmpty) {
+      b.write('Чек-лист:$nl');
+      for (final item in ck) {
+        b.write('${item['done'] == true ? '[x]' : '[ ]'} ${item['text']}$nl');
+      }
+    }
+    if ((task['notes'] as String? ?? '').isNotEmpty) b.write('Заметки:$nl${task['notes']}$nl');
+    final att = (task['attachments'] as List?) ?? const [];
+    if (att.isNotEmpty) b.write('Вложения: ${att.map((a) => a['name']).join(', ')}$nl');
+    b.write('Задействованные: ${involvedNames(data, task).join(', ')}$nl');
+    final settings = await smtpSettings();
+    await mailSender(
+      settings,
+      buildTextMessage(
+        from: settings.user,
+        to: emails.join(','),
+        subject: 'Задача: ${task['title']}',
+        text: b.toString(),
+      ),
+    );
+    message = 'Задача отправлена: ${emails.join(', ')}';
+  });
 
   // ---------- Planning ----------
 

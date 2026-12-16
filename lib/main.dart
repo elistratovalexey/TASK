@@ -300,6 +300,15 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
     });
   }
 
+  Future<void> _sendTask(Json t) async {
+    final ok = await c.sendTaskToPeople(t);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(ok ? (c.message ?? 'Отправлено') : (c.message ?? 'Нет email')),
+      duration: const Duration(seconds: 4),
+    ));
+  }
+
   Future<void> triage() async {
     final seen = <String>{};
     while (mounted) {
@@ -745,6 +754,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
                                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                                   if (t['startedAt'] == null && t['done'] != true) IconButton(tooltip: 'Начать выполнение', onPressed: c.busy || conflict ? null : () => c.start(t), icon: const Icon(Icons.play_circle_outline)),
                                   IconButton(tooltip: 'Фокус-таймер', onPressed: c.busy || conflict ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => FocusTimerPage(controller: c, task: t))), icon: const Icon(Icons.timer_outlined)),
+                                  IconButton(tooltip: 'Отправить задействованным', onPressed: c.busy || conflict ? null : () => _sendTask(t), icon: const Icon(Icons.send_outlined)),
                                   IconButton(tooltip: 'Удалить задачу', onPressed: c.busy || conflict ? null : () async { if (await confirm(context, 'Удалить задачу?', t['title'], action: 'Удалить')) { await c.save('task', t, deleted: true); } }, icon: const Icon(Icons.delete_outline)),
                                 ]),
                               ),
@@ -1368,6 +1378,9 @@ class _SettingsPageState extends State<SettingsPage> {
   );
   String status = '';
   bool credentialsReady = false;
+  late String smtpProvider = c.prefs.getString('smtp_provider') ?? 'mail.ru';
+  final smtpUser = TextEditingController(text: c.prefs.getString('smtp_user') ?? '');
+  final smtpPass = TextEditingController();
   @override
   void initState() {
     super.initState();
@@ -1395,7 +1408,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   @override
   void dispose() {
-    for (final t in [email, password, secret, desktop, android, defaultEst]) {
+    for (final t in [email, password, secret, desktop, android, defaultEst, smtpUser, smtpPass]) {
       t.dispose();
     }
     super.dispose();
@@ -1448,6 +1461,16 @@ class _SettingsPageState extends State<SettingsPage> {
         if (!await c.prefs.setString(e.key, e.value)) {
           throw StateError('Не сохранены настройки');
         }
+      }
+      final preset = smtpPresets[smtpProvider] ?? smtpPresets['mail.ru']!;
+      if (!await c.prefs.setString('smtp_provider', smtpProvider) ||
+          !await c.prefs.setString('smtp_user', smtpUser.text.trim()) ||
+          !await c.prefs.setString('smtp_host', preset.host) ||
+          !await c.prefs.setInt('smtp_port', preset.port)) {
+        throw StateError('Не сохранены настройки почты');
+      }
+      if (smtpPass.text.isNotEmpty) {
+        await vault.write(key: 'smtp_password', value: smtpPass.text);
       }
       await c.prefs.setInt(
         'default_estimate',
@@ -1639,6 +1662,31 @@ class _SettingsPageState extends State<SettingsPage> {
                 ],
               ),
               if (c.warning != null) Text(c.warning!),
+              _heading('Почта для отправки задач'),
+              DropdownButtonFormField<String>(
+                initialValue: smtpProvider,
+                decoration: const InputDecoration(labelText: 'Сервис почты'),
+                items: const [
+                  DropdownMenuItem(value: 'mail.ru', child: Text('mail.ru')),
+                  DropdownMenuItem(value: 'yandex.ru', child: Text('yandex.ru')),
+                  DropdownMenuItem(value: 'gmail.com', child: Text('gmail.com')),
+                ],
+                onChanged: c.busy ? null : (v) => setState(() => smtpProvider = v!),
+              ),
+              TextField(
+                controller: smtpUser,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(labelText: 'Ящик отправителя (email)'),
+              ),
+              TextField(
+                controller: smtpPass,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Пароль внешнего приложения',
+                  helperText: 'Пустое поле сохраняет ранее введённый пароль',
+                ),
+              ),
+              const Text('Для mail.ru / yandex.ru / gmail.com нужен пароль внешнего приложения, а не основной пароль почты.'),
               _heading('Облако'),
               const Text(
                 'Один активный сервис. Синхронизация выполняется автоматически: '

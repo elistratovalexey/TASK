@@ -266,6 +266,7 @@ class _PeoplePageState extends State<PeoplePage> {
   Future<void> edit([Json? person]) async {
     final name = TextEditingController(text: person?['name'] ?? '');
     final position = TextEditingController(text: person?['position'] ?? '');
+    final email = TextEditingController(text: person?['email'] ?? '');
     String? error;
     final result = await showDialog<Json>(
       context: context,
@@ -288,6 +289,14 @@ class _PeoplePageState extends State<PeoplePage> {
                 controller: position,
                 decoration: const InputDecoration(
                   labelText: 'Должность, организация (необязательно)',
+                ),
+              ),
+              TextField(
+                controller: email,
+                keyboardType: TextInputType.emailAddress,
+                decoration: const InputDecoration(
+                  labelText: 'Email (необязательно)',
+                  hintText: 'ivanov@example.ru',
                 ),
               ),
               if (error != null)
@@ -319,6 +328,7 @@ class _PeoplePageState extends State<PeoplePage> {
                   return;
                 }
                 final pos = position.text.trim();
+                final em = email.text.trim();
                 Navigator.pop(
                   ctx,
                   {
@@ -326,7 +336,8 @@ class _PeoplePageState extends State<PeoplePage> {
                     'id': person?['id'] ?? _uuid.v4(),
                     'name': n,
                     if (pos.isNotEmpty) 'position': pos else 'position': null,
-                  }..removeWhere((k, v) => k == 'position' && v == null),
+                    if (em.isNotEmpty) 'email': em else 'email': null,
+                  }..removeWhere((k, v) => (k == 'position' || k == 'email') && v == null),
                 );
               },
               child: const Text('Сохранить'),
@@ -411,6 +422,8 @@ class _PeoplePageState extends State<PeoplePage> {
                       [
                         if ((p['position'] as String?)?.isNotEmpty == true)
                           p['position'],
+                        if ((p['email'] as String?)?.isNotEmpty == true)
+                          p['email'],
                         'задач и записей: ${uses(p['id'])}',
                       ].join(' • '),
                     ),
