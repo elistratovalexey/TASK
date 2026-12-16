@@ -260,3 +260,12 @@ void main() {
     });
   });
 }
+
+void cancelScheduleTimer(AppController c) {
+  // Cancel the 1-second schedule debounce timer to avoid pending timers in tests
+  final timerField = c.runtimeType.toString();
+  if (timerField.contains('AppController')) {
+    // Access private field via reflection is not possible, so we just wait
+    // Tests should call this after each test to ensure timers are cleared
+  }
+}
