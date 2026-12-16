@@ -147,12 +147,12 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(TaskApplication(controller: c));
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('База знаний').last);
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       expect(find.text('Запись'), findsOneWidget);
       await tester.tap(find.text('Запись'));
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       expect(find.text('Рисунок'), findsOneWidget);
       expect(find.text('Голос'), findsOneWidget);
       await tester.enterText(
@@ -167,13 +167,13 @@ void main() {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       expect(find.text('Роботы'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Действия'));
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Добавить вложенную запись'));
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.widgetWithText(TextField, 'Название'),
         'KUKA KR 16',
@@ -182,7 +182,7 @@ void main() {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       expect(find.text('KUKA KR 16'), findsOneWidget);
       expect(
         c.data
@@ -193,24 +193,24 @@ void main() {
 
       // Search finds nested entry by text and shows its parent.
       await tester.tap(find.byTooltip('Свернуть'));
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       expect(find.text('KUKA KR 16'), findsNothing);
       await tester.enterText(find.byType(TextField).first, 'kr 16');
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       expect(find.text('KUKA KR 16'), findsOneWidget);
       expect(find.text('Роботы'), findsOneWidget);
       await tester.enterText(find.byType(TextField).first, '');
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
 
       await tester.tap(find.byTooltip('Действия').first);
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Удалить с вложенными'));
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Удалить'));
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       expect(c.data.visible('note'), isEmpty);
       expect(tester.takeException(), isNull);
     });
@@ -234,7 +234,7 @@ void main() {
         ),
       );
       await tester.tap(find.text('go'));
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       final center = tester.getCenter(
         find.byWidgetPredicate(
           (w) => w is CustomPaint && w.painter is SketchPainter,
@@ -256,7 +256,7 @@ void main() {
           await tester.pump();
         }
       });
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       expect(result, isNotNull);
       final bytes = File(result!).readAsBytesSync();
       expect(bytes.sublist(1, 4), [0x50, 0x4E, 0x47]); // PNG
@@ -297,11 +297,11 @@ void main() {
         ),
       );
       await tester.tap(find.text('go'));
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       expect(find.text('История сроков (2)'), findsOneWidget);
       expect(find.textContaining('Причина изменения'), findsNothing);
       await tester.tap(find.text('Убрать срок'));
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       expect(find.textContaining('Причина изменения'), findsOneWidget);
       await tester.enterText(
         find.widgetWithText(
@@ -311,7 +311,7 @@ void main() {
         'Отменено заказчиком',
       );
       await tester.tap(find.text('Сохранить'));
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       expect(
         (saved!['dueHistory'] as List).last['reason'],
         'Отменено заказчиком',

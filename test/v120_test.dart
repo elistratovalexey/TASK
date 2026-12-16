@@ -309,7 +309,7 @@ void main() {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
     }
 
     testWidgets('Новый список: магазин, покупки, отметка и подсказки', (
@@ -317,14 +317,14 @@ void main() {
     ) async {
       size(tester, const Size(380, 900));
       await tester.pumpWidget(TaskApplication(controller: c));
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Покупки').last);
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       expect(find.textContaining('Списков покупок пока нет'), findsOneWidget);
       await tester.tap(find.text('Список'));
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Новый магазин'));
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.widgetWithText(TextField, 'Название'),
         'Пятёрочка',
@@ -352,17 +352,17 @@ void main() {
       expect(find.text('Куплено 1 из 2'), findsOneWidget);
       // Second list: saved names are suggested.
       await tester.tap(find.text('Список'));
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.widgetWithText(TextField, 'Новая покупка'),
         'мол',
       );
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       expect(find.widgetWithText(ListTile, 'Молоко'), findsOneWidget);
       await tester.tap(find.widgetWithText(ListTile, 'Молоко'));
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Выбрать из сохранённых'));
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       expect(find.widgetWithText(CheckboxListTile, 'Хлеб'), findsOneWidget);
       expect(
         find.widgetWithText(CheckboxListTile, 'Молоко'),
@@ -370,7 +370,7 @@ void main() {
       ); // already in list
       await tester.tap(find.widgetWithText(CheckboxListTile, 'Хлеб'));
       await tester.tap(find.text('Добавить').last);
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       expect(find.text('Покупки: 0 из 2 куплено'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -398,18 +398,18 @@ void main() {
         });
       });
       await tester.pumpWidget(TaskApplication(controller: c));
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Покупки').last);
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       expect(find.text('Из почты: список покупок (3)'), findsOneWidget);
       await tester.tap(find.text('Разобрать'));
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       expect(find.textContaining('магазин «Ашан»'), findsOneWidget);
       await tester.tap(find.text('Добавить в список'));
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       expect(find.text('Выберите магазин'), findsOneWidget);
       await tester.tap(find.byTooltip('Новый магазин'));
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       expect(
         tester
             .widget<TextField>(find.widgetWithText(TextField, 'Название'))
@@ -447,15 +447,15 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(home: ShoppingCatalogPage(controller: c)),
       );
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       expect(find.text('Чай'), findsOneWidget);
       await tester.tap(find.text('Магазины'));
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       expect(find.text('Лента'), findsOneWidget);
       await tester.tap(
         find.byTooltip('Удалить из справочника').first,
       ); // Лента is used
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
       expect(find.textContaining('используется в списках'), findsOneWidget);
       await tester.tap(find.byTooltip('Удалить из справочника').last); // Магнит
       await settle(tester);

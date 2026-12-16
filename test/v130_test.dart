@@ -98,9 +98,9 @@ void main() {
           ),
         );
         await tester.tap(find.text('cal'));
-        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('day-2026-10-22')));
-        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle();
         expect(find.text('Сегодня, Чт, 22.10.2026'), findsOneWidget);
         expect(find.textContaining('Занято 7 ч 15 мин из 8 ч'), findsOneWidget);
         expect(find.text('План (4)'), findsOneWidget);
@@ -120,20 +120,20 @@ void main() {
         // Scrolled to the first event (midnight: fact block F), visible block.
         expect(tester.takeException(), isNull);
         await tester.tap(find.byTooltip('Следующий день'));
-        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle();
         expect(find.text('Пт, 23.10.2026'), findsOneWidget);
         expect(find.textContaining('часть 2 из 3'), findsOneWidget);
         expect(find.byKey(const ValueKey('timeline-now')), findsNothing);
         await tester.tap(find.byTooltip('Следующий день'));
-        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle();
         expect(
           find.textContaining('Выходной — задачи не планируются'),
           findsOneWidget,
         );
         await tester.tap(find.byTooltip('Предыдущий день'));
-        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Задача B').first);
-        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle();
         expect(opened?['id'], 'B');
         expect(find.byType(AlertDialog), findsNothing);
         expect(tester.takeException(), isNull);

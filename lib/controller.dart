@@ -86,7 +86,7 @@ class AppController extends ChangeNotifier {
       }
       data = await repository.load(prefs);
       _dedupeConflicts(data);
-      _diskStamp = (await repository.current.stat()).modified;
+      _diskStamp = repository.current.statSync().modified;
       ready = true;
       await schedule();
       configureAutoSync();
@@ -201,7 +201,7 @@ class AppController extends ChangeNotifier {
   Future<void> persist(Dataset value, {bool fromSync = false}) async {
     await repository.save(value);
     data = value;
-    _diskStamp = (await repository.current.stat()).modified;
+    _diskStamp = repository.current.statSync().modified;
     _scheduleSoon();
     notifyListeners();
     if (!fromSync) _changed();
