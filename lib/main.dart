@@ -749,18 +749,21 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
                             final nl = String.fromCharCode(10);
                             final attachments = (t['attachments'] as List?) ?? const [];
                             return Card(margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4), clipBehavior: Clip.antiAlias, child: ColorStripe(colorKey: t['color'], child: Column(children: [
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                                child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                                  if (t['startedAt'] == null && t['done'] != true) IconButton(tooltip: 'Начать выполнение', onPressed: c.busy || conflict ? null : () => c.start(t), icon: const Icon(Icons.play_circle_outline)),
+                                  IconButton(tooltip: 'Фокус-таймер', onPressed: c.busy || conflict ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => FocusTimerPage(controller: c, task: t))), icon: const Icon(Icons.timer_outlined)),
+                                  IconButton(tooltip: 'Отправить задействованным', onPressed: c.busy || conflict ? null : () => _sendTask(t), icon: const Icon(Icons.send_outlined)),
+                                  IconButton(tooltip: 'Удалить задачу', onPressed: c.busy || conflict ? null : () async { if (await confirm(context, 'Удалить задачу?', t['title'], action: 'Удалить')) { await c.save('task', t, deleted: true); } }, icon: const Icon(Icons.delete_outline)),
+                                ]),
+                              ),
                               ListTile(
                                 leading: Checkbox(value: t['done'], onChanged: c.busy || conflict ? null : (_) => c.complete(t)),
                                 title: Text(t['title'], style: TextStyle(decoration: t['done'] == true ? TextDecoration.lineThrough : null)),
                                 subtitle: Text(_subtitleFor(t, pname, checklist, attachments, conflict, nl), style: TextStyle(color: overdue ? Theme.of(context).colorScheme.error : null)),
                                 isThreeLine: true,
                                 onTap: c.busy || conflict ? null : () { if (wide) { setState(() => readId = t['id']); } else { edit(t); } },
-                                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                                  if (t['startedAt'] == null && t['done'] != true) IconButton(tooltip: 'Начать выполнение', onPressed: c.busy || conflict ? null : () => c.start(t), icon: const Icon(Icons.play_circle_outline)),
-                                  IconButton(tooltip: 'Фокус-таймер', onPressed: c.busy || conflict ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => FocusTimerPage(controller: c, task: t))), icon: const Icon(Icons.timer_outlined)),
-                                  IconButton(tooltip: 'Отправить задействованным', onPressed: c.busy || conflict ? null : () => _sendTask(t), icon: const Icon(Icons.send_outlined)),
-                                  IconButton(tooltip: 'Удалить задачу', onPressed: c.busy || conflict ? null : () async { if (await confirm(context, 'Удалить задачу?', t['title'], action: 'Удалить')) { await c.save('task', t, deleted: true); } }, icon: const Icon(Icons.delete_outline)),
-                                ]),
                               ),
                               if (checklist.isNotEmpty)
                                 ExpansionTile(title: const Text('Пункты чек-листа'), children: [
