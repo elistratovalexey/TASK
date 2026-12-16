@@ -12,6 +12,9 @@ import 'domain_test.dart' show base, task;
 
 /// In-memory cloud with the same semantics as Mail/Google stores.
 class MemoryStore implements CloudStore {
+  @override
+  Future<String> signature() async => (await list()).join('|');
+
   final Map<String, String> snapshots = {};
   final Map<String, List<int>> blobs = {};
   void Function()? afterList;

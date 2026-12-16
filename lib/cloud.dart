@@ -186,6 +186,9 @@ void checkResponse(
 }
 
 class MailStore implements CloudStore {
+  @override
+  Future<String> signature() async => (await list()).join('|');
+
   static final root = Uri.parse(
     'https://webdav.cloud.mail.ru/ProjectReminders-v2/',
   );
@@ -393,6 +396,9 @@ class MailStore implements CloudStore {
 }
 
 class DriveStore implements CloudStore {
+  @override
+  Future<String> signature() async => (await list()).join('|');
+
   final String token;
   final SafeHttp httpClient;
   DriveStore(this.token, {SafeHttp? httpClient})
