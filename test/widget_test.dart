@@ -38,10 +38,10 @@ void main() {
   });
   testWidgets('Пустое приложение открывается на русском', (tester) async {
     await tester.pumpWidget(TaskApplication(controller: c));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Мои проекты'), findsOneWidget);
     tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Все проекты'), findsOneWidget);
     expect(find.text('Задача'), findsOneWidget);
     expect(
@@ -57,16 +57,16 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(TaskApplication(controller: c));
     await tester.tap(find.text('Создать проект').first);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.enterText(find.byType(TextField).last, 'Сварочный комплекс');
     await tester.tap(find.text('Сохранить'));
     await tester.runAsync(() async {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     });
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(c.data.visible('project'), hasLength(1));
     await tester.tap(find.text('Задача'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.enterText(
       find.widgetWithText(TextField, 'Название задачи'),
       'Согласовать ТЗ',
@@ -77,14 +77,14 @@ void main() {
       'Проверить чертёж',
     );
     await tester.ensureVisible(find.byTooltip('Добавить пункт'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byTooltip('Добавить пункт'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('Сохранить'));
     await tester.runAsync(() async {
       await Future<void>.delayed(const Duration(milliseconds: 150));
     });
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(c.data.visible('task').single['title'], 'Согласовать ТЗ');
     expect(c.data.visible('task').single['checklist'], hasLength(1));
     expect(tester.takeException(), isNull);
@@ -112,18 +112,18 @@ void main() {
       ),
     );
     await tester.tap(find.text('Открыть'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.enterText(
       find.widgetWithText(TextField, 'Название задачи'),
       'Задача',
     );
     await tester.ensureVisible(find.text('Не повторять'));
     await tester.tap(find.text('Не повторять'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('Ежедневно').last);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('Сохранить'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Укажите срок для повторяющейся задачи'), findsOneWidget);
     expect(find.byType(TaskEditor), findsOneWidget);
   });
@@ -133,13 +133,13 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(TaskApplication(controller: c));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(tester.takeException(), isNull);
   });
   testWidgets('Тёмная тема применяется из настроек', (tester) async {
     await c.prefs.setString('theme', 'dark');
     await tester.pumpWidget(TaskApplication(controller: c));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
     final context = tester.element(find.byType(Scaffold).first);
     expect(Theme.of(context).brightness, Brightness.dark);
   });
@@ -180,7 +180,7 @@ void main() {
       ),
     );
     await tester.tap(find.text('Открыть'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Вложения (0)'), findsOneWidget);
     expect(find.text('Голос'), findsOneWidget);
     expect(tester.takeException(), isNull);

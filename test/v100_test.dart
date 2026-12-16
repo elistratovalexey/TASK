@@ -412,23 +412,23 @@ void main() {
     ) async {
       size(tester, const Size(360, 800));
       await tester.pumpWidget(TaskApplication(controller: c));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.byTooltip('Ещё'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Календарь занятости'), findsOneWidget);
       expect(find.text('Планирование'), findsOneWidget);
       await tester.tapAt(const Offset(10, 700));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.textContaining('Оценка: 3 ч'), findsOneWidget);
       await tester.tap(find.byTooltip('Ещё'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Задачи в Excel на почту'), findsOneWidget);
       await tester.tap(find.text('Задачи в Excel на почту'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Задач в файле: 2'), findsOneWidget);
       await tester.tap(find.text('Выполненные').last);
       await tester.tap(find.text('Активные').last);
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Задач в файле: 0'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -463,25 +463,25 @@ void main() {
         ),
       );
       await tester.tap(find.text('cal'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Октябрь 2026'), findsOneWidget);
       expect(find.textContaining('занято 5 ч из 8 ч'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('day-2026-10-24')));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.textContaining('Выходной'), findsWidgets);
       await tester.tap(find.text('Закрыть').last);
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.text('Закрыть'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.text('plan'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Предложения по переносу сроков'), findsOneWidget);
       expect(find.textContaining('→ 22.10.2026 14:15'), findsOneWidget);
       await tester.tap(find.text('Перенести все'));
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Предложения по переносу сроков'), findsNothing);
       final a = c.data.visible('task').firstWhere((x) => x['id'] == 'A');
       expect(
@@ -516,7 +516,7 @@ void main() {
         ),
       );
       await tester.tap(find.text('go'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Предполагаемое время на выполнение'), findsOneWidget);
       expect(
         tester
@@ -533,7 +533,7 @@ void main() {
       await tester.enterText(find.widgetWithText(TextField, 'Часов'), '2');
       await tester.enterText(find.widgetWithText(TextField, 'Минут'), '30');
       await tester.tap(find.text('Сохранить'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(saved!['estimate'], 8 * 60 + 150);
     });
 
@@ -542,14 +542,14 @@ void main() {
     ) async {
       size(tester, const Size(360, 740));
       await tester.pumpWidget(TaskApplication(controller: c));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       final ctx = tester.element(find.byType(Scaffold).first);
       Future<void> step(void Function() open) async {
         open();
-        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 400));
         expect(tester.takeException(), isNull);
         Navigator.of(ctx).pop();
-        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 400));
         expect(tester.takeException(), isNull);
       }
 

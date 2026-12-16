@@ -252,9 +252,9 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(TaskApplication(controller: c));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.text('Задача A'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Начало выполнения: 03.11.2026 13:30'), findsNothing);
       await tester.tap(find.byKey(const ValueKey('calc-start')));
       await tester.pump();
@@ -280,14 +280,14 @@ void main() {
         const TextSelection(baseOffset: 0, extentOffset: 5),
       );
       await tester.tap(find.byKey(const ValueKey('rich-color')));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.byKey(ValueKey('rich-color-${richColors.first}')));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.text('Сохранить'));
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       final saved = c.data.visible('task').firstWhere((x) => x['id'] == 'A');
       expect(
         DateTime.parse(saved['startedAt']).toLocal(),

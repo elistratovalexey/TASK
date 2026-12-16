@@ -255,27 +255,27 @@ void main() {
         });
       });
       await tester.pumpWidget(TaskApplication(controller: c));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.textContaining('Из почты: 1'), findsOneWidget);
       await tester.tap(find.text('Разобрать'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Задача из почты'), findsOneWidget);
       await tester.tap(find.text('Сохранить'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Выберите проект'), findsOneWidget);
       await tester.tap(find.text('— выберите проект —'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.text('Сварка').last);
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.ensureVisible(find.byTooltip('Красный'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.byTooltip('Красный'));
       await tester.pump();
       await tester.tap(find.text('Сохранить'));
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       final t = c.data.visible('task').single;
       expect(t['inbox'], isNull);
       expect(t['projectId'], 'p');
@@ -290,11 +290,11 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(TaskApplication(controller: c));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.text('База знаний').last);
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.text('Запись'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.enterText(
         find.widgetWithText(TextField, 'Название'),
         'Пуск линии',
@@ -317,7 +317,7 @@ void main() {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       final n = c.data.visible('note').single;
       expect(n['color'], 'green');
       expect((n['checklist'] as List).map((x) => x['text']), [

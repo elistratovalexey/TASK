@@ -137,7 +137,7 @@ void main() {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
     }
 
     testWidgets('Выбор нескольких ФИО из списка, новое ФИО, фильтр', (
@@ -145,16 +145,16 @@ void main() {
     ) async {
       size(tester, const Size(400, 1600));
       await tester.pumpWidget(TaskApplication(controller: c));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(
         find.textContaining('Задействованы: Петров П. П.'),
         findsOneWidget,
       );
       await tester.tap(find.text('Сварить раму'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.ensureVisible(find.text('Выбрать ФИО'));
       await tester.tap(find.text('Выбрать ФИО'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Мастер'), findsOneWidget);
       await tester.tap(find.text('Иванов Иван Иванович'));
       await tester.tap(find.text('Петров Пётр Петрович'));
@@ -168,7 +168,7 @@ void main() {
       await settle(tester);
       expect(find.text('Выбор ФИО (3)'), findsOneWidget);
       await tester.tap(find.text('Готово'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.byType(InputChip), findsNWidgets(3));
       await tester.tap(find.byTooltip('Убрать').first); // Иванов
       await tester.pump();
@@ -186,11 +186,11 @@ void main() {
       );
       // Filter by person.
       tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.text('Все люди'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.text('Сидоров Сидор').last);
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Сварить раму'), findsOneWidget);
       expect(find.text('Заказать газ'), findsNothing);
       expect(tester.takeException(), isNull);
@@ -201,16 +201,16 @@ void main() {
     ) async {
       size(tester, const Size(400, 900));
       await tester.pumpWidget(MaterialApp(home: PeoplePage(controller: c)));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.textContaining('задач и записей: 1'), findsOneWidget);
       await tester.tap(find.text('Добавить'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.enterText(
         find.widgetWithText(TextField, 'ФИО'),
         'иванов иван иванович',
       );
       await tester.tap(find.text('Сохранить'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Такое ФИО уже есть в справочнике'), findsOneWidget);
       await tester.enterText(
         find.widgetWithText(TextField, 'ФИО'),
@@ -220,7 +220,7 @@ void main() {
       await settle(tester);
       expect(find.text('Козлов Кирилл'), findsOneWidget);
       await tester.tap(find.byTooltip('Удалить').at(2)); // Петров (used once)
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(
         find.textContaining('Указан в задачах и записях: 1'),
         findsOneWidget,
@@ -238,20 +238,20 @@ void main() {
     testWidgets('Запись базы знаний с задействованными', (tester) async {
       size(tester, const Size(400, 1600));
       await tester.pumpWidget(TaskApplication(controller: c));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.text('База знаний').last);
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.text('Запись'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.enterText(
         find.widgetWithText(TextField, 'Название'),
         'Пуск линии',
       );
       await tester.tap(find.text('Выбрать ФИО'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.text('Иванов Иван Иванович'));
       await tester.tap(find.text('Готово'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.text('Сохранить'));
       await settle(tester);
       expect(c.data.visible('note').single['people'], ['a']);

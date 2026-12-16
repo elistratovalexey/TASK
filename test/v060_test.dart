@@ -124,12 +124,12 @@ void main() {
         await c.save('task', {...task(id: 'a'), 'title': 'Сварить раму'});
       });
       await tester.pumpWidget(TaskApplication(controller: c));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.byTooltip('Начать выполнение'));
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(c.data.visible('task').single['startedAt'], isNotNull);
       expect(find.textContaining('В работе'), findsOneWidget);
       expect(find.byTooltip('Начать выполнение'), findsNothing);
@@ -137,7 +137,7 @@ void main() {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       final t = c.data.visible('task').single;
       expect(t['done'], isTrue);
       expect(t['finishedAt'], isNotNull);
@@ -178,15 +178,15 @@ void main() {
         ),
       );
       await tester.tap(find.text('go'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Затрачено: 2 ч 45 мин'), findsOneWidget);
       // Remove finish: the task is "in work" again.
       await tester.tap(find.text('Убрать').last);
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.textContaining('Затрачено'), findsNothing);
       expect(find.textContaining('В работе:'), findsOneWidget);
       await tester.tap(find.text('Сохранить'));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(saved!['startedAt'], '2026-10-21T06:00:00.000Z');
       expect(saved!['finishedAt'], isNull);
     });

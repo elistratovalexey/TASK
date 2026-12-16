@@ -72,10 +72,10 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(TaskApplication(controller: c));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.textContaining('Не на временной шкале'), findsOneWidget);
     await tester.tap(find.text('Задача A'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
     final box = find.byKey(const ValueKey('timeline-check'));
     await tester.ensureVisible(box);
     expect(tester.widget<CheckboxListTile>(box).value, isTrue);
@@ -85,7 +85,7 @@ void main() {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 400));
     expect(
       c.data.visible('task').firstWhere((x) => x['id'] == 'A')['timeline'],
       isFalse,

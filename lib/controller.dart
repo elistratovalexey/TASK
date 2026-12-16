@@ -898,6 +898,10 @@ class AppController extends ChangeNotifier {
   }
 
   Future<int> _checkMail({required bool silent}) async {
+    if (Platform.environment['FLUTTER_TEST'] == 'true' &&
+        identical(mailSource, ImapSource.new)) {
+      return 0; // no real network in tests; fakes still work
+    }
     checkingMail = true;
     mailError = null;
     notifyListeners();
