@@ -9,6 +9,8 @@ import 'people.dart';
 import 'search_store.dart';
 import 'shopping.dart';
 import 'shopping_model.dart';
+import 'search_ui.dart';
+import 'ui_columns.dart';
 import 'ui_themes.dart';
 
 class UiRail extends StatelessWidget {
@@ -59,7 +61,10 @@ class ProjectsSidebar extends StatefulWidget {
   final ValueChanged<String> onProjectMenu;
   final void Function(String name, String query) onApplyView;
   final ValueChanged<String> onDeleteView;
-  const ProjectsSidebar({super.key, required this.c, required this.tab, required this.onTab, required this.onCreateRecord, required this.selectedId, required this.onSelect, required this.project, required this.filter, required this.onProject, required this.onFilter, required this.personId, required this.onPerson, required this.onCreateProject, required this.onProjectMenu, required this.onApplyView, required this.onDeleteView});
+  final SearchIndex? searchIndex;
+  final SavedSearchStore? searchStore;
+  final ValueChanged<List<Json>>? onSearch;
+  const ProjectsSidebar({super.key, required this.c, required this.tab, required this.onTab, required this.onCreateRecord, required this.selectedId, required this.onSelect, required this.project, required this.filter, required this.onProject, required this.onFilter, required this.personId, required this.onPerson, required this.onCreateProject, required this.onProjectMenu, required this.onApplyView, required this.onDeleteView, this.searchIndex, this.searchStore, this.onSearch});
   @override
   State<ProjectsSidebar> createState() => _ProjectsSidebarState();
 }
@@ -186,6 +191,19 @@ class _ProjectsSidebarState extends State<ProjectsSidebar> {
             ],
             onChanged: (v) => widget.onPerson(v ?? ''),
           ),
+        ),
+        ProjectFilterBar(c: c, project: widget.project, onChanged: widget.onProject),
+        if (widget.searchIndex != null)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: SearchPanel(index: widget.searchIndex!, store: widget.searchStore!, onResults: widget.onSearch ?? (_) {}),
+          ),
+        Padding(
+          padding: const EdgeInsets.all(8),
+          child: Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final f in ['Все', 'Активные', 'Сегодня', 'Ближайшие', 'Просроченные', 'Выполненные'])
+              ChoiceChip(label: Text(f, style: const TextStyle(fontSize: 11)), selected: widget.filter == f, onSelected: (_) => widget.onFilter(f)),
+          ]),
         ),
         for (final (k, ic, lb, ct) in smart)
           ListTile(

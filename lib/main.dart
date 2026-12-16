@@ -564,7 +564,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
       }
     }
     return Scaffold(
-      drawer: Drawer(child: SafeArea(child: ProjectsSidebar(c: c, tab: tab, onTab: (v) => setState(() => tab = v), onCreateRecord: createRecord, selectedId: tab == 1 ? readNoteId : tab == 2 ? readListId : readId, onSelect: (id) => setState(() { if (tab == 1) readNoteId = id; else if (tab == 2) readListId = id; else readId = id; }), project: projectId, filter: filter, personId: personId, onPerson: (v) => setState(() => personId = v), onCreateProject: project, onProjectMenu: projectMenu, onApplyView: applySavedView, onDeleteView: deleteSavedView, onProject: (v) { setState(() => projectId = v); Navigator.pop(context); }, onFilter: (v) { setState(() => filter = v); Navigator.pop(context); }))),
+      drawer: Drawer(child: SafeArea(child: ProjectsSidebar(c: c, tab: tab, onTab: (v) => setState(() => tab = v), onCreateRecord: createRecord, selectedId: tab == 1 ? readNoteId : tab == 2 ? readListId : readId, onSelect: (id) => setState(() { if (tab == 1) readNoteId = id; else if (tab == 2) readListId = id; else readId = id; }), project: projectId, filter: filter, personId: personId, onPerson: (v) => setState(() => personId = v), onCreateProject: project, onProjectMenu: projectMenu, onApplyView: applySavedView, onDeleteView: deleteSavedView, onProject: (v) { setState(() => projectId = v); Navigator.pop(context); }, onFilter: (v) { setState(() => filter = v); Navigator.pop(context); }, searchIndex: _index, searchStore: SavedSearchStore(c.prefs), onSearch: (r) => setState(() => searchIds = r.map((e) => e['id'] as String).toSet()))),
       appBar: AppBar(
         title: Text(tab == 2 ? 'Покупки' : tab == 1 ? 'База знаний' : MediaQuery.sizeOf(context).width < 430 ? 'Проекты' : 'Мои проекты'),
         bottom: PreferredSize(
@@ -729,12 +729,6 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
                     ),
                   if (c.data.conflicts.isNotEmpty)
                     ListTile(leading: const Icon(Icons.warning_amber), title: Text('Конфликтов: ${c.data.conflicts.length}'), subtitle: const Text('Правки сохранены. Выберите нужные версии.'), trailing: const Icon(Icons.chevron_right), onTap: c.busy ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => ConflictsPage(controller: c)))),
-                  ProjectFilterBar(c: c, project: selected, onChanged: (v) => setState(() => projectId = v)),
-                  Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: SearchPanel(index: _index!, store: SavedSearchStore(c.prefs), onResults: (r) => setState(() => searchIds = r.map((e) => e['id'] as String).toSet()))),
-                  SingleChildScrollView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.all(8), child: Row(children: [
-                    for (final f in ['Все', 'Активные', 'Сегодня', 'Ближайшие', 'Просроченные', 'Выполненные'])
-                      Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: ChoiceChip(label: Text(f), selected: filter == f, onSelected: (_) => setState(() => filter = f))),
-                  ])),
                   Expanded(child: visible.isEmpty
                       ? const Center(child: Text('Задач нет. Создайте проект и добавьте задачу.'))
                       : ListView.builder(
@@ -784,7 +778,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
               if (!wide) return center;
               return Row(children: [
                 UiRail(tab: tab, onTab: (v) => setState(() => tab = v), onThemes: settings),
-                SizedBox(width: 250, child: ProjectsSidebar(c: c, tab: tab, onTab: (v) => setState(() => tab = v), onCreateRecord: createRecord, selectedId: tab == 1 ? noteId : tab == 2 ? listId : readId, onSelect: (id) => setState(() { if (tab == 1) readNoteId = id; else if (tab == 2) readListId = id; else readId = id; }), project: projectId, filter: filter, personId: personId, onPerson: (v) => setState(() => personId = v), onCreateProject: project, onProjectMenu: projectMenu, onApplyView: applySavedView, onDeleteView: deleteSavedView, onProject: (v) => setState(() => projectId = v), onFilter: (v) => setState(() => filter = v))),
+                SizedBox(width: 250, child: ProjectsSidebar(c: c, tab: tab, onTab: (v) => setState(() => tab = v), onCreateRecord: createRecord, selectedId: tab == 1 ? noteId : tab == 2 ? listId : readId, onSelect: (id) => setState(() { if (tab == 1) readNoteId = id; else if (tab == 2) readListId = id; else readId = id; }), project: projectId, filter: filter, personId: personId, onPerson: (v) => setState(() => personId = v), onCreateProject: project, onProjectMenu: projectMenu, onApplyView: applySavedView, onDeleteView: deleteSavedView, onProject: (v) => setState(() => projectId = v), onFilter: (v) => setState(() => filter = v), searchIndex: _index, searchStore: SavedSearchStore(c.prefs), onSearch: (r) => setState(() => searchIds = r.map((e) => e['id'] as String).toSet()))),
                 Expanded(child: center),
                 if (tab == 0 && readTask.isNotEmpty)
                   SizedBox(width: 420, child: TaskReadPane(c: c, task: readTask.first, onEdit: () => edit(readTask.first), onClose: () => setState(() => readId = ''))),
