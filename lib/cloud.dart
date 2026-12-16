@@ -24,6 +24,10 @@ class CloudFailure implements Exception {
 
 abstract class CloudStore {
   Future<List<String>> list();
+
+  /// Cheap change fingerprint: snapshots are immutable, so the set of
+  /// names changes whenever any device publishes an edit.
+  Future<String> signature() async => (await list()).join('|');
   Future<Dataset> read(String id);
   Future<void> upload(Dataset data);
   Future<void> delete(String id);
@@ -54,28 +58,41 @@ class SafeHttp {
     Map<String, String> headers = const {},
     String? body,
   }) async {
-    final request = http.Request(method, url)..followRedirects = false;
-    request.headers.addAll(headers);
-    if (body != null) request.body = body;
-    final response = await client
-        .send(request)
-        .timeout(const Duration(seconds: 30));
-    final bytes = <int>[];
-    await for (final chunk in response.stream.timeout(
-      const Duration(seconds: 30),
-    )) {
-      bytes.addAll(chunk);
-      if (bytes.length > 10 * 1024 * 1024) {
-        throw CloudFailure(
-          'Ответ облака больше 10 МБ. Синхронизация остановлена.',
+    final idempotent = const ['GET', 'PROPFIND', 'HEAD'].contains(method);
+    Object? last;
+    for (var attempt = 0; attempt < (idempotent ? 3 : 1); attempt++) {
+      if (attempt > 0) await Future<void>.delayed(Duration(seconds: attempt));
+      try {
+        final request = http.Request(method, url)..followRedirects = false;
+        request.headers.addAll(headers);
+        if (body != null) request.body = body;
+        final response = await client
+            .send(request)
+            .timeout(const Duration(seconds: 60));
+        final bytes = <int>[];
+        await for (final chunk in response.stream.timeout(
+          const Duration(seconds: 60),
+        )) {
+          bytes.addAll(chunk);
+          if (bytes.length > 10 * 1024 * 1024) {
+            throw CloudFailure(
+              'Ответ облака больше 10 МБ. Синхронизация остановлена.',
+            );
+          }
+        }
+        return http.Response.bytes(
+          bytes,
+          response.statusCode,
+          headers: response.headers,
         );
+      } on CloudFailure {
+        rethrow;
+      } catch (e) {
+        last = e;
+        if (!idempotent) rethrow;
       }
     }
-    return http.Response.bytes(
-      bytes,
-      response.statusCode,
-      headers: response.headers,
-    );
+    throw last!;
   }
 
   /// Streams a file to the server (attachments can be large).

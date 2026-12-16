@@ -248,7 +248,10 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
           await c.autoApplySuggestions();
         });
       }
-      if (c.autoSync) c.sync(silent: true);
+      if (c.autoSync) {
+        c.refreshDisk();
+        c.sync(silent: true);
+      }
     }
     if (state == AppLifecycleState.paused && c.autoSync) c.sync(silent: true);
   }

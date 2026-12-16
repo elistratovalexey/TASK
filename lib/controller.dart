@@ -86,6 +86,7 @@ class AppController extends ChangeNotifier {
       }
       data = await repository.load(prefs);
       _dedupeConflicts(data);
+      _diskStamp = (await repository.current.stat()).modified;
       ready = true;
       await schedule();
       configureAutoSync();
@@ -103,12 +104,49 @@ class AppController extends ChangeNotifier {
   void configureAutoSync() {
     _periodic?.cancel();
     _periodic = null;
+    _pollTimer?.cancel();
+    _pollTimer = null;
     final cloud = autoSync && cloudOn && syncInterval > 0;
     if (!cloud && !intakeEnabled) return;
     _periodic = Timer.periodic(
       Duration(minutes: cloud ? syncInterval : 15),
       (_) => sync(silent: true),
     );
+    if (cloud) {
+      _pollTimer = Timer.periodic(const Duration(seconds: 10), (_) => _poll());
+    }
+  }
+
+  /// Reloads the on-disk dataset when another process (headless WorkManager
+  /// sync) wrote it, so an open app sees changes without a restart.
+  Future<void> refreshDisk() async {
+    try {
+      final st = await repository.current.stat();
+      if (_diskStamp != null && st.modified == _diskStamp) return;
+      _diskStamp = st.modified;
+      final fresh = await repository.load(prefs);
+      if (fresh.encode() != data.encode()) {
+        data = fresh;
+        notifyListeners();
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _poll() async {
+    if (!ready || busy || syncing || !cloudOn) return;
+    await refreshDisk();
+    try {
+      final store = await openStore(interactive: false);
+      try {
+        final sig = await store.signature();
+        if (sig != _remoteSig) {
+          _remoteSig = sig;
+          await sync(silent: true);
+        }
+      } finally {
+        store.close();
+      }
+    } catch (_) {}
   }
 
   /// Called after every local change: sync a few seconds later, so that a
@@ -116,7 +154,7 @@ class AppController extends ChangeNotifier {
   void _changed() {
     if (!autoSync || provider == 'none') return;
     _debounce?.cancel();
-    _debounce = Timer(const Duration(seconds: 10), () => sync(silent: true));
+    _debounce = Timer(const Duration(seconds: 2), () => sync(silent: true));
   }
 
   @override
@@ -126,6 +164,7 @@ class AppController extends ChangeNotifier {
     _periodic?.cancel();
     _notifyTimer?.cancel();
     _scheduleTimer?.cancel();
+    _pollTimer?.cancel();
     super.dispose();
   }
 
@@ -160,6 +199,7 @@ class AppController extends ChangeNotifier {
   Future<void> persist(Dataset value, {bool fromSync = false}) async {
     await repository.save(value);
     data = value;
+    _diskStamp = (await repository.current.stat()).modified;
     _scheduleSoon();
     notifyListeners();
     if (!fromSync) _changed();
@@ -283,6 +323,9 @@ class AppController extends ChangeNotifier {
   Timer? _notifyTimer;
   bool _notifyPending = false;
   Timer? _scheduleTimer;
+  Timer? _pollTimer;
+  String _remoteSig = '';
+  DateTime? _diskStamp;
 
   @override
   void notifyListeners() {
