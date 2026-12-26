@@ -4,10 +4,31 @@ import 'attachments_ui.dart';
 import 'controller.dart';
 import 'domain.dart';
 import 'people.dart';
-import 'planner.dart';
 import 'row_ui.dart';
 
 String _two(int n) => n.toString().padLeft(2, '0');
+
+String __dateLabel(String? iso) {
+  if (iso == null || iso.isEmpty) return '—';
+  final d = DateTime.tryParse(iso);
+  if (d == null) return iso;
+  final l = d.toLocal();
+  return '${_two(l.day)}.${_two(l.month)}.${l.year}';
+}
+
+Future<bool> _confirm(BuildContext context, String title, String text, {String action = 'Продолжить'}) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: Text(text),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Отмена')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(action)),
+        ],
+      ),
+    ) ??
+    false;
 String meetingDate(DateTime d) => '${d.year}-${_two(d.month)}-${_two(d.day)}';
 String meetingTime(TimeOfDay t) => '${_two(t.hour)}:${_two(t.minute)}';
 
@@ -47,7 +68,7 @@ class _MeetingsViewState extends State<MeetingsView> {
   }
 
   Future<void> delete(Json m) async {
-    final yes = await confirm(context, 'Удалить совещание?', m['title'] as String, action: 'Удалить');
+    final yes = await _confirm(context, 'Удалить совещание?', m['title'] as String, action: 'Удалить');
     if (yes) await c.save('meeting', m, deleted: true);
   }
 
@@ -85,7 +106,7 @@ class _MeetingsViewState extends State<MeetingsView> {
                           leading: const Icon(Icons.meeting_room_outlined),
                           title: Text(m['title'] as String, style: const TextStyle(fontWeight: FontWeight.w600)),
                           subtitle: Text(
-                            '${dateLabel(m['date'])} • ${m['timeFrom']}–${m['timeTo']}'
+                            '${_dateLabel(m['date'])} • ${m['timeFrom']}–${m['timeTo']}'
                             '${names.isEmpty ? '' : '\nЗадействованы: ${names.join(', ')}'}'
                             '${(m['notes'] as String? ?? '').isEmpty ? '' : '\n${m['notes']}'}',
                           ),
@@ -221,7 +242,7 @@ class _MeetingEditorPageState extends State<MeetingEditorPage> {
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.event_outlined),
-              title: Text('Дата: ${dateLabel(meetingDate(date))}'),
+              title: Text('Дата: ${_dateLabel(meetingDate(date))}'),
               trailing: TextButton(
                 onPressed: () async {
                   final d = await showDatePicker(
