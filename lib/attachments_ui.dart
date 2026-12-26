@@ -90,18 +90,20 @@ class AttachmentsSection extends StatelessWidget {
       );
       if (res == null) return;
       final base = (a['name'] as String).replaceAll('.sketch.json', '');
-      final oldPdf = attachments.where((x) => x['name'] == '$base.pdf').firstOrNull;
-      if (oldPdf != null) onRemove(oldPdf);
+      for (final old in attachments.where((x) => x['name'] == '$base.pdf' || x['name'] == '$base.docx').toList()) {
+        onRemove(old);
+      }
       onRemove(a);
       final st = stamp();
-      await onAdd(
-        () async => [
-          (path: res['pdf']!, name: '${base}_ред$st.pdf', kind: 'file'),
-          (path: res['json']!, name: '${base}_ред$st.sketch.json', kind: 'file'),
-        ],
-      );
-      await File(res['pdf']!).delete().catchError((_) => File(res['pdf']!));
-      await File(res['json']!).delete().catchError((_) => File(res['json']!));
+      final picked = <PickedFile>[
+        if (res['docx'] != null) (path: res['docx']!, name: '${base}_ред$st.docx', kind: 'file'),
+        if (res['pdf'] != null) (path: res['pdf']!, name: '${base}_ред$st.pdf', kind: 'file'),
+        (path: res['json']!, name: '${base}_ред$st.sketch.json', kind: 'file'),
+      ];
+      await onAdd(() async => picked);
+      for (final f in picked) {
+        await File(f.path).delete().catchError((_) => File(f.path));
+      }
     } catch (e) {
       messenger?.showSnackBar(SnackBar(content: Text('${a['name']}: $e')));
     }
@@ -144,14 +146,15 @@ class AttachmentsSection extends StatelessWidget {
                       );
                       if (res == null) return;
                       final st = stamp();
-                      await onAdd(
-                        () async => [
-                          (path: res['pdf']!, name: 'Рисунок_$st.pdf', kind: 'file'),
-                          (path: res['json']!, name: 'Рисунок_$st.sketch.json', kind: 'file'),
-                        ],
-                      );
-                      await File(res['pdf']!).delete().catchError((_) => File(res['pdf']!));
-                      await File(res['json']!).delete().catchError((_) => File(res['json']!));
+                      final picked = <PickedFile>[
+                        if (res['docx'] != null) (path: res['docx']!, name: 'Рисунок_$st.docx', kind: 'file'),
+                        if (res['pdf'] != null) (path: res['pdf']!, name: 'Рисунок_$st.pdf', kind: 'file'),
+                        (path: res['json']!, name: 'Рисунок_$st.sketch.json', kind: 'file'),
+                      ];
+                      await onAdd(() async => picked);
+                      for (final f in picked) {
+                        await File(f.path).delete().catchError((_) => File(f.path));
+                      }
                     },
               icon: const Icon(Icons.draw_outlined),
               label: const Text('Рисунок'),

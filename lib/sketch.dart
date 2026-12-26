@@ -212,7 +212,12 @@ class _SketchPageState extends State<SketchPage> {
       }
       final out = File(p.join(dir.path, 'sketch_${uuid.v4()}.docx'));
       await out.writeAsBytes(buildDocx(outPages), flush: true);
-      if (mounted) Navigator.pop(context, out.path);
+      final src = File(p.join(dir.path, 'sketch_${uuid.v4()}.sketch.json'));
+      await src.writeAsBytes(
+        utf8.encode(jsonEncode([for (final pg in pages) [for (final s in pg) s.toJson()]])),
+        flush: true,
+      );
+      if (mounted) Navigator.pop(context, {'docx': out.path, 'json': src.path});
     } catch (e) {
       if (mounted) {
         setState(() => saving = false);
@@ -288,30 +293,6 @@ class _SketchPageState extends State<SketchPage> {
         title: const Text('Рисунок'),
         actions: [
           IconButton(
-            tooltip: 'Предыдущая страница',
-            onPressed: page == 0 ? null : () => setState(() { page--; redo.clear(); revision++; }),
-            icon: const Icon(Icons.chevron_left),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Center(child: Text('${page + 1}/${pages.length}', style: const TextStyle(fontSize: 12))),
-          ),
-          IconButton(
-            tooltip: 'Следующая страница',
-            onPressed: page >= pages.length - 1 ? null : () => setState(() { page++; redo.clear(); revision++; }),
-            icon: const Icon(Icons.chevron_right),
-          ),
-          IconButton(
-            tooltip: 'Новая страница',
-            onPressed: () => setState(() { pages.add(<Stroke>[]); page = pages.length - 1; redo.clear(); revision++; }),
-            icon: const Icon(Icons.note_add_outlined),
-          ),
-          IconButton(
-            tooltip: 'Расшифровать в Word',
-            onPressed: saving ? null : toWord,
-            icon: const Icon(Icons.description_outlined),
-          ),
-          IconButton(
             tooltip: 'Отменить',
             onPressed: strokes.isEmpty
                 ? null
@@ -343,10 +324,6 @@ class _SketchPageState extends State<SketchPage> {
                     revision++;
                   }),
             icon: const Icon(Icons.delete_sweep_outlined),
-          ),
-          TextButton(
-            onPressed: strokes.isEmpty || saving ? null : save,
-            child: const Text('Готово'),
           ),
         ],
       ),
@@ -429,6 +406,44 @@ class _SketchPageState extends State<SketchPage> {
                   ),
                 );
               },
+            ),
+          ),
+          Material(
+            elevation: 1,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: Wrap(
+                spacing: 4,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  IconButton(
+                    tooltip: 'Предыдущая страница',
+                    onPressed: page == 0 ? null : () => setState(() { page--; redo.clear(); revision++; }),
+                    icon: const Icon(Icons.chevron_left),
+                  ),
+                  Text('${page + 1}/${pages.length}', style: const TextStyle(fontSize: 12)),
+                  IconButton(
+                    tooltip: 'Следующая страница',
+                    onPressed: page >= pages.length - 1 ? null : () => setState(() { page++; redo.clear(); revision++; }),
+                    icon: const Icon(Icons.chevron_right),
+                  ),
+                  IconButton(
+                    tooltip: 'Новая страница',
+                    onPressed: () => setState(() { pages.add(<Stroke>[]); page = pages.length - 1; redo.clear(); revision++; }),
+                    icon: const Icon(Icons.note_add_outlined),
+                  ),
+                  IconButton(
+                    tooltip: 'Расшифровать в Word',
+                    onPressed: saving ? null : toWord,
+                    icon: const Icon(Icons.description_outlined),
+                  ),
+                  FilledButton(
+                    onPressed: strokes.isEmpty || saving ? null : save,
+                    child: const Text('Готово'),
+                  ),
+                ],
+              ),
             ),
           ),
           if (saving) const LinearProgressIndicator(),
