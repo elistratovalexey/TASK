@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -10,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 import 'domain.dart';
 import 'export.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
+import 'package:pdf/widgets.dart' as pw;
 
 /// One continuous line. Width is multiplied by stylus pressure per point.
 class Stroke {
@@ -18,6 +20,30 @@ class Stroke {
   final bool eraser;
   final List<({Offset at, double pressure})> points = [];
   Stroke(this.color, this.width, {this.eraser = false});
+
+  Json toJson() => {
+    'color': color.value,
+    'width': width,
+    'eraser': eraser,
+    'points': [
+      for (final pt in points) {'x': pt.at.dx, 'y': pt.at.dy, 'p': pt.pressure},
+    ],
+  };
+
+  static Stroke fromJson(Json j) {
+    final s = Stroke(
+      Color(j['color'] as int),
+      (j['width'] as num).toDouble(),
+      eraser: j['eraser'] == true,
+    );
+    for (final q in (j['points'] as List)) {
+      s.points.add((
+        at: Offset((q['x'] as num).toDouble(), (q['y'] as num).toDouble()),
+        pressure: (q['p'] as num).toDouble(),
+      ));
+    }
+    return s;
+  }
 }
 
 class SketchPainter extends CustomPainter {
@@ -62,7 +88,8 @@ class SketchPainter extends CustomPainter {
 class SketchPage extends StatefulWidget {
   /// Folder for the PNG file; the system temp folder by default.
   final Future<Directory> Function() directory;
-  const SketchPage({super.key, this.directory = getTemporaryDirectory});
+  final List<List<Stroke>>? initial;
+  const SketchPage({super.key, this.directory = getTemporaryDirectory, this.initial});
   @override
   State<SketchPage> createState() => _SketchPageState();
 }
@@ -88,6 +115,16 @@ class _SketchPageState extends State<SketchPage> {
   int revision = 0;
   Size canvasSize = Size.zero;
   int? activePointer;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initial != null) {
+      pages
+        ..clear()
+        ..addAll(widget.initial!);
+    }
+  }
 
   bool accepts(PointerEvent e) =>
       !penOnly ||
@@ -187,29 +224,31 @@ class _SketchPageState extends State<SketchPage> {
   }
 
   Future<void> save() async {
-    if (strokes.isEmpty || canvasSize.isEmpty) return;
+    if (pages.every((p) => p.isEmpty) || canvasSize.isEmpty) return;
     setState(() => saving = true);
     try {
-      final ratio = MediaQuery.devicePixelRatioOf(context).clamp(1.0, 3.0);
-      final recorder = ui.PictureRecorder();
-      final canvas = Canvas(recorder)..scale(ratio);
-      SketchPainter.paintStrokes(canvas, canvasSize, strokes);
-      final image = await recorder.endRecording().toImage(
-        (canvasSize.width * ratio).round(),
-        (canvasSize.height * ratio).round(),
-      );
-      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      image.dispose();
       final dir = await widget.directory();
-      final file = File(p.join(dir.path, 'sketch_${uuid.v4()}.png'));
-      await file.writeAsBytes(bytes!.buffer.asUint8List(), flush: true);
-      if (mounted) Navigator.pop(context, file.path);
+      final doc = pw.Document();
+      for (final pg in pages) {
+        final bytes = await render(pg);
+        final img = pw.MemoryImage(bytes);
+        doc.addPage(pw.Page(build: (ctx) => pw.Center(child: pw.Image(img))));
+      }
+      final base = 'sketch_${uuid.v4()}';
+      final pdf = File(p.join(dir.path, '$base.pdf'));
+      await pdf.writeAsBytes(await doc.save(), flush: true);
+      final src = File(p.join(dir.path, '$base.sketch.json'));
+      await src.writeAsBytes(
+        utf8.encode(jsonEncode([for (final pg in pages) [for (final s in pg) s.toJson()]])),
+        flush: true,
+      );
+      if (mounted) Navigator.pop(context, {'pdf': pdf.path, 'json': src.path});
     } catch (e) {
       if (mounted) {
         setState(() => saving = false);
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Рисунок не сохранён: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Рисунок не сохранён: $e')),
+        );
       }
     }
   }
