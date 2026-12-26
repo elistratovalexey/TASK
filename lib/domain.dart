@@ -39,6 +39,7 @@ const recordKinds = [
   'shop',
   'product',
   'purchase_list',
+  'meeting',
 ];
 
 class Dataset {
@@ -162,6 +163,30 @@ class Dataset {
           (d['note'] is! String || (d['note'] as String).length > 10000)) {
         throw const FormatException('Некорректная заметка');
       }
+      return;
+    }
+    if (kind == 'meeting') {
+      if (!text('title') || (d['title'] as String).trim().isEmpty) {
+        throw const FormatException('Нет темы совещания');
+      }
+      final date = d['date'];
+      if (date is! String ||
+          !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(date) ||
+          DateTime.tryParse(date) == null) {
+        throw const FormatException('Некорректная дата совещания');
+      }
+      for (final k in ['timeFrom', 'timeTo']) {
+        final v = d[k];
+        if (v is! String || !RegExp(r'^\d{2}:\d{2}$').hasMatch(v)) {
+          throw const FormatException('Некорректное время совещания');
+        }
+      }
+      if (d['notes'] != null && !text('notes')) {
+        throw const FormatException('Некорректные заметки совещания');
+      }
+      validateAttachments(d['attachments']);
+      validateColor(d['color']);
+      validatePeople(d['people']);
       return;
     }
     if (kind == 'person') {

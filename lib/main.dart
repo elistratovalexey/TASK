@@ -22,6 +22,7 @@ import 'controller_p1.dart';
 import 'desktop_shell.dart';
 import 'domain.dart';
 import 'knowledge.dart';
+import 'meetings.dart';
 import 'l10n.dart';
 import 'mail_ui.dart';
 import 'export_ui.dart';
@@ -440,6 +441,10 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
   }
 
   void createRecord() {
+    if (tab == 3) {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => MeetingEditorPage(controller: c)));
+      return;
+    }
     if (tab == 1) {
       editNote(null);
     } else if (tab == 2) {
@@ -480,7 +485,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
       final d = DateTime.parse(iso).toLocal();
       return d.year == now.year && d.month == now.month && d.day == now.day;
     }
-    final total = tasks.length + c.data.visible('note').length + c.data.visible('purchase_list').length;
+    final total = tasks.length + c.data.visible('note').length + c.data.visible('purchase_list').length + c.data.visible('meeting').length;
     final work = tasks.where((t) => t['done'] != true).length;
     final todayCount = tasks.where((t) => isToday(t['due'] as String?)).length;
     final doneToday = tasks.where((t) => t['done'] == true && isToday(t['finishedAt'] as String?)).length;
@@ -566,7 +571,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
     return Scaffold(
       drawer: Drawer(child: SafeArea(child: ProjectsSidebar(c: c, tab: tab, onTab: (v) => setState(() => tab = v), onCreateRecord: createRecord, selectedId: tab == 1 ? readNoteId : tab == 2 ? readListId : readId, onSelect: (id) => setState(() { if (tab == 1) readNoteId = id; else if (tab == 2) readListId = id; else readId = id; }), project: projectId, filter: filter, personId: personId, onPerson: (v) => setState(() => personId = v), onCreateProject: project, onProjectMenu: projectMenu, onApplyView: applySavedView, onDeleteView: deleteSavedView, onProject: (v) { setState(() => projectId = v); Navigator.pop(context); }, onFilter: (v) { setState(() => filter = v); Navigator.pop(context); }, searchIndex: _index, searchStore: SavedSearchStore(c.prefs), onSearch: (r) => setState(() => searchIds = r.map((e) => e['id'] as String).toSet())))),
       appBar: AppBar(
-        title: Text(tab == 2 ? 'Покупки' : tab == 1 ? 'База знаний' : MediaQuery.sizeOf(context).width < 430 ? 'Проекты' : 'Мои проекты'),
+        title: Text(tab == 3 ? 'Совещания' : tab == 2 ? 'Покупки' : tab == 1 ? 'База знаний' : MediaQuery.sizeOf(context).width < 430 ? 'Проекты' : 'Мои проекты'),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(40),
           child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
@@ -574,6 +579,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
               (0, 'Задачи', Icons.checklist_outlined, Icons.checklist),
               (1, 'База знаний', Icons.menu_book_outlined, Icons.menu_book),
               (2, 'Покупки', Icons.shopping_cart_outlined, Icons.shopping_cart),
+              (3, 'Совещания', Icons.meeting_room_outlined, Icons.meeting_room),
             ])
               Expanded(
                 child: Platform.isAndroid
@@ -594,12 +600,12 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
         actions: [
           if (Platform.isAndroid)
             IconButton(
-              tooltip: tab == 0 ? 'Новая задача' : tab == 1 ? 'Новая запись' : 'Новый список',
+              tooltip: tab == 0 ? 'Новая задача' : tab == 1 ? 'Новая запись' : tab == 2 ? 'Новый список' : 'Новое совещание',
               onPressed: c.busy || !c.ready ? null : createRecord,
               icon: const Icon(Icons.add),
             )
           else
-            TextButton(onPressed: c.busy || !c.ready ? null : createRecord, child: Text(tab == 0 ? 'Задача' : tab == 1 ? 'Запись' : 'Список')),
+            TextButton(onPressed: c.busy || !c.ready ? null : createRecord, child: Text(tab == 0 ? 'Задача' : tab == 1 ? 'Запись' : tab == 2 ? 'Список' : 'Совещание')),
           IconButton(
             tooltip: c.syncing ? (c.syncProgress ?? 'Синхронизация…') : c.syncError != null ? 'Ошибка синхронизации: ${c.syncError}' : c.provider == 'none' ? 'Облако не подключено' : 'Синхронизировать сейчас',
             onPressed: c.syncing || !c.ready ? null : sync,
@@ -670,7 +676,7 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
           : !c.ready
           ? const Center(child: CircularProgressIndicator())
           : LayoutBuilder(builder: (context, cons) {
-              final wide = cons.maxWidth >= 1000;
+              final wide = cons.maxWidth >= 1000 && tab != 3;
               final notesAll = c.data.visible('note');
               final listsAll = c.data.visible('purchase_list');
               final noteId = readNoteId.isNotEmpty ? readNoteId : (notesAll.isEmpty ? '' : notesAll.first['id'] as String);
@@ -687,6 +693,8 @@ class _TaskAppState extends State<TaskApp> with WidgetsBindingObserver {
                 center = wide
                     ? ListsColumn(c: c, selectedId: listId, onSelect: (id) => setState(() => readListId = id), onEdit: editList)
                     : ShoppingView(key: shopping, controller: c);
+              } else if (tab == 3) {
+                center = MeetingsView(controller: c);
               } else {
                 center = Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1100), child: Column(children: [
                   if (c.busy) const LinearProgressIndicator(),
