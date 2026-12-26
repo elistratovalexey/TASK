@@ -61,11 +61,7 @@ class SketchPainter extends CustomPainter {
         ..style = PaintingStyle.stroke;
       if (s.points.length == 1) {
         final pt = s.points.first;
-        canvas.drawCircle(
-          pt.at,
-          s.width * pt.pressure / 2,
-          Paint()..color = paint.color,
-        );
+        canvas.drawCircle(pt.at, s.width * pt.pressure / 2, Paint()..color = paint.color);
         continue;
       }
       for (var i = 1; i < s.points.length; i++) {
@@ -84,9 +80,9 @@ class SketchPainter extends CustomPainter {
   bool shouldRepaint(SketchPainter old) => old.revision != revision;
 }
 
-/// Full-screen drawing page. Returns a path to a PNG file or null.
+/// Multi-page drawing. «Готово» returns {'pdf', 'json'}; «Word» returns
+/// {'docx', 'json'}; both keep an editable vector source (.sketch.json).
 class SketchPage extends StatefulWidget {
-  /// Folder for the PNG file; the system temp folder by default.
   final Future<Directory> Function() directory;
   final List<List<Stroke>>? initial;
   const SketchPage({super.key, this.directory = getTemporaryDirectory, this.initial});
@@ -95,13 +91,7 @@ class SketchPage extends StatefulWidget {
 }
 
 class _SketchPageState extends State<SketchPage> {
-  static const colors = [
-    Colors.black,
-    Colors.red,
-    Colors.blue,
-    Colors.green,
-    Colors.orange,
-  ];
+  static const colors = [Colors.black, Colors.red, Colors.blue, Colors.green, Colors.orange];
   static const widths = [2.0, 4.0, 8.0, 16.0];
   final pages = <List<Stroke>>[<Stroke>[]];
   int page = 0;
@@ -119,7 +109,7 @@ class _SketchPageState extends State<SketchPage> {
   @override
   void initState() {
     super.initState();
-    if (widget.initial != null) {
+    if (widget.initial != null && widget.initial!.isNotEmpty) {
       pages
         ..clear()
         ..addAll(widget.initial!);
@@ -133,10 +123,7 @@ class _SketchPageState extends State<SketchPage> {
       e.kind == PointerDeviceKind.mouse;
 
   double pressure(PointerEvent e) {
-    if (e.kind != PointerDeviceKind.stylus &&
-        e.kind != PointerDeviceKind.invertedStylus) {
-      return 1;
-    }
+    if (e.kind != PointerDeviceKind.stylus && e.kind != PointerDeviceKind.invertedStylus) return 1;
     final range = e.pressureMax - e.pressureMin;
     if (range <= 0) return 1;
     return (0.3 + 1.2 * ((e.pressure - e.pressureMin) / range)).clamp(0.3, 1.5);
@@ -147,10 +134,8 @@ class _SketchPageState extends State<SketchPage> {
     activePointer = e.pointer;
     final rubber = eraser || e.kind == PointerDeviceKind.invertedStylus;
     setState(() {
-      strokes.add(
-        Stroke(color, rubber ? width * 3 : width, eraser: rubber)
-          ..points.add((at: e.localPosition, pressure: pressure(e))),
-      );
+      strokes.add(Stroke(color, rubber ? width * 3 : width, eraser: rubber)
+        ..points.add((at: e.localPosition, pressure: pressure(e))));
       redo.clear();
       revision++;
     });
@@ -194,86 +179,76 @@ class _SketchPageState extends State<SketchPage> {
     }
   }
 
-  /// Handwriting -> Word: every page is recognized (on Android) and embedded
-  /// into a .docx together with its image; the file path is returned.
+  Future<void> writeSource(Directory dir, String base) async {
+    final src = File(p.join(dir.path, '$base.sketch.json'));
+    await src.writeAsBytes(
+      utf8.encode(jsonEncode([for (final pg in pages) [for (final s in pg) s.toJson()]])),
+      flush: true,
+    );
+  }
+
+  /// Handwriting -> Word (.docx) with recognized text and page images.
   Future<void> toWord() async {
-    if (canvasSize.isEmpty) return;
+    if (canvasSize.isEmpty || pages.every((x) => x.isEmpty)) return;
     setState(() => saving = true);
     try {
       final dir = await widget.directory();
       final outPages = <({String text, Uint8List? image})>[];
-      for (var i = 0; i < pages.length; i++) {
-        final bytes = await render(pages[i]);
+      for (final pg in pages) {
+        final bytes = await render(pg);
         final tmp = File(p.join(dir.path, 'sketch_page_${uuid.v4()}.png'));
         await tmp.writeAsBytes(bytes, flush: true);
         final text = await recognize(tmp);
         await tmp.delete();
         outPages.add((text: text, image: bytes));
       }
-      final out = File(p.join(dir.path, 'sketch_${uuid.v4()}.docx'));
+      final base = 'sketch_${uuid.v4()}';
+      final out = File(p.join(dir.path, '$base.docx'));
       await out.writeAsBytes(buildDocx(outPages), flush: true);
-      final src = File(p.join(dir.path, 'sketch_${uuid.v4()}.sketch.json'));
-      await src.writeAsBytes(
-        utf8.encode(jsonEncode([for (final pg in pages) [for (final s in pg) s.toJson()]])),
-        flush: true,
-      );
-      if (mounted) Navigator.pop(context, {'docx': out.path, 'json': src.path});
+      await writeSource(dir, base);
+      if (mounted) Navigator.pop(context, {'docx': out.path, 'json': p.join(dir.path, '$base.sketch.json')});
     } catch (e) {
       if (mounted) {
         setState(() => saving = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Word не создан: $e')),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Word не создан: $e')));
       }
     }
   }
 
+  /// Multi-page PDF + editable vector source.
   Future<void> save() async {
-    if (pages.every((p) => p.isEmpty) || canvasSize.isEmpty) return;
+    if (pages.every((x) => x.isEmpty) || canvasSize.isEmpty) return;
     setState(() => saving = true);
     try {
       final dir = await widget.directory();
       final doc = pw.Document();
       for (final pg in pages) {
-        final bytes = await render(pg);
-        final img = pw.MemoryImage(bytes);
+        final img = pw.MemoryImage(await render(pg));
         doc.addPage(pw.Page(build: (ctx) => pw.Center(child: pw.Image(img))));
       }
       final base = 'sketch_${uuid.v4()}';
       final pdf = File(p.join(dir.path, '$base.pdf'));
       await pdf.writeAsBytes(await doc.save(), flush: true);
-      final src = File(p.join(dir.path, '$base.sketch.json'));
-      await src.writeAsBytes(
-        utf8.encode(jsonEncode([for (final pg in pages) [for (final s in pg) s.toJson()]])),
-        flush: true,
-      );
-      if (mounted) Navigator.pop(context, {'pdf': pdf.path, 'json': src.path});
+      await writeSource(dir, base);
+      if (mounted) Navigator.pop(context, {'pdf': pdf.path, 'json': p.join(dir.path, '$base.sketch.json')});
     } catch (e) {
       if (mounted) {
         setState(() => saving = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Рисунок не сохранён: $e')),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Рисунок не сохранён: $e')));
       }
     }
   }
 
   Future<bool> discard() async {
-    if (pages.every((p) => p.isEmpty)) return true;
+    if (pages.every((x) => x.isEmpty)) return true;
     final yes = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
         title: const Text('Выйти без сохранения?'),
         content: const Text('Рисунок будет потерян.'),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Остаться'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Выйти'),
-          ),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Остаться')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Выйти')),
         ],
       ),
     );
@@ -282,7 +257,7 @@ class _SketchPageState extends State<SketchPage> {
 
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: pages.every((p) => p.isEmpty),
+    canPop: pages.every((x) => x.isEmpty),
     onPopInvokedWithResult: (didPop, _) async {
       if (didPop) return;
       final navigator = Navigator.of(context);
@@ -293,41 +268,27 @@ class _SketchPageState extends State<SketchPage> {
         title: const Text('Рисунок'),
         actions: [
           IconButton(
+            visualDensity: VisualDensity.compact,
             tooltip: 'Расшифровать в Word',
             onPressed: saving ? null : toWord,
             icon: const Icon(Icons.description_outlined),
           ),
           IconButton(
+            visualDensity: VisualDensity.compact,
             tooltip: 'Отменить',
-            onPressed: strokes.isEmpty
-                ? null
-                : () => setState(() {
-                    redo.add(strokes.removeLast());
-                    revision++;
-                  }),
+            onPressed: strokes.isEmpty ? null : () => setState(() { redo.add(strokes.removeLast()); revision++; }),
             icon: const Icon(Icons.undo),
           ),
           IconButton(
+            visualDensity: VisualDensity.compact,
             tooltip: 'Повторить',
-            onPressed: redo.isEmpty
-                ? null
-                : () => setState(() {
-                    strokes.add(redo.removeLast());
-                    revision++;
-                  }),
+            onPressed: redo.isEmpty ? null : () => setState(() { strokes.add(redo.removeLast()); revision++; }),
             icon: const Icon(Icons.redo),
           ),
           IconButton(
+            visualDensity: VisualDensity.compact,
             tooltip: 'Очистить',
-            onPressed: strokes.isEmpty
-                ? null
-                : () => setState(() {
-                    redo
-                      ..clear()
-                      ..addAll(strokes.reversed);
-                    strokes.clear();
-                    revision++;
-                  }),
+            onPressed: strokes.isEmpty ? null : () => setState(() { redo..clear()..addAll(strokes.reversed); strokes.clear(); revision++; }),
             icon: const Icon(Icons.delete_sweep_outlined),
           ),
         ],
@@ -344,16 +305,8 @@ class _SketchPageState extends State<SketchPage> {
                   for (final c in colors)
                     IconButton(
                       tooltip: 'Цвет',
-                      onPressed: () => setState(() {
-                        color = c;
-                        eraser = false;
-                      }),
-                      icon: Icon(
-                        !eraser && color == c
-                            ? Icons.radio_button_checked
-                            : Icons.circle,
-                        color: c,
-                      ),
+                      onPressed: () => setState(() { color = c; eraser = false; }),
+                      icon: Icon(!eraser && color == c ? Icons.radio_button_checked : Icons.circle, color: c),
                     ),
                   const VerticalDivider(),
                   for (final w in widths)
@@ -365,9 +318,7 @@ class _SketchPageState extends State<SketchPage> {
                         width: 24,
                         height: w.clamp(2, 14),
                         decoration: BoxDecoration(
-                          color: width == w
-                              ? Theme.of(context).colorScheme.primary
-                              : Colors.grey,
+                          color: width == w ? Theme.of(context).colorScheme.primary : Colors.grey,
                           borderRadius: BorderRadius.circular(8),
                         ),
                       ),
@@ -377,12 +328,7 @@ class _SketchPageState extends State<SketchPage> {
                     tooltip: 'Ластик',
                     isSelected: eraser,
                     onPressed: () => setState(() => eraser = !eraser),
-                    icon: Icon(
-                      Icons.auto_fix_normal,
-                      color: eraser
-                          ? Theme.of(context).colorScheme.primary
-                          : null,
-                    ),
+                    icon: Icon(Icons.auto_fix_normal, color: eraser ? Theme.of(context).colorScheme.primary : null),
                   ),
                   FilterChip(
                     label: const Text('Только перо'),
@@ -404,57 +350,54 @@ class _SketchPageState extends State<SketchPage> {
                   onPointerUp: up,
                   onPointerCancel: up,
                   child: ClipRect(
-                    child: CustomPaint(
-                      size: canvasSize,
-                      painter: SketchPainter(strokes, revision),
-                    ),
+                    child: CustomPaint(size: canvasSize, painter: SketchPainter(strokes, revision)),
                   ),
                 );
               },
             ),
           ),
+          if (saving) const LinearProgressIndicator(),
           SafeArea(
             top: false,
             child: Material(
-            elevation: 1,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: Wrap(
-                spacing: 4,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  IconButton(
-                    tooltip: 'Предыдущая страница',
-                    onPressed: page == 0 ? null : () => setState(() { page--; redo.clear(); revision++; }),
-                    icon: const Icon(Icons.chevron_left),
-                  ),
-                  Text('${page + 1}/${pages.length}', style: const TextStyle(fontSize: 12)),
-                  IconButton(
-                    tooltip: 'Следующая страница',
-                    onPressed: page >= pages.length - 1 ? null : () => setState(() { page++; redo.clear(); revision++; }),
-                    icon: const Icon(Icons.chevron_right),
-                  ),
-                  IconButton(
-                    tooltip: 'Новая страница',
-                    onPressed: () => setState(() { pages.add(<Stroke>[]); page = pages.length - 1; redo.clear(); revision++; }),
-                    icon: const Icon(Icons.note_add_outlined),
-                  ),
-                  IconButton(
-                    tooltip: 'Расшифровать в Word',
-                    onPressed: saving ? null : toWord,
-                    icon: const Icon(Icons.description_outlined),
-                  ),
-                  FilledButton(
-                    onPressed: strokes.isEmpty || saving ? null : save,
-                    child: const Text('Готово'),
-                  ),
-                ],
+              elevation: 1,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Wrap(
+                  spacing: 4,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    IconButton(
+                      tooltip: 'Предыдущая страница',
+                      onPressed: page == 0 ? null : () => setState(() { page--; redo.clear(); revision++; }),
+                      icon: const Icon(Icons.chevron_left),
+                    ),
+                    Text('${page + 1}/${pages.length}', style: const TextStyle(fontSize: 12)),
+                    IconButton(
+                      tooltip: 'Следующая страница',
+                      onPressed: page >= pages.length - 1 ? null : () => setState(() { page++; redo.clear(); revision++; }),
+                      icon: const Icon(Icons.chevron_right),
+                    ),
+                    IconButton(
+                      tooltip: 'Новая страница',
+                      onPressed: () => setState(() { pages.add(<Stroke>[]); page = pages.length - 1; redo.clear(); revision++; }),
+                      icon: const Icon(Icons.note_add_outlined),
+                    ),
+                    IconButton(
+                      tooltip: 'Расшифровать в Word',
+                      onPressed: saving ? null : toWord,
+                      icon: const Icon(Icons.description_outlined),
+                    ),
+                    FilledButton(
+                      onPressed: strokes.isEmpty || saving ? null : save,
+                      child: const Text('Готово'),
+                    ),
+                  ],
+                ),
               ),
             ),
-            ),
           ),
-          if (saving) const LinearProgressIndicator(),
         ],
       ),
     ),
