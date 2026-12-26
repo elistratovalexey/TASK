@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
@@ -7,6 +8,8 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'domain.dart';
+import 'export.dart';
+import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 
 /// One continuous line. Width is multiplied by stylus pressure per point.
 class Stroke {
@@ -73,7 +76,9 @@ class _SketchPageState extends State<SketchPage> {
     Colors.orange,
   ];
   static const widths = [2.0, 4.0, 8.0, 16.0];
-  final strokes = <Stroke>[];
+  final pages = <List<Stroke>>[<Stroke>[]];
+  int page = 0;
+  List<Stroke> get strokes => pages[page];
   final redo = <Stroke>[];
   Color color = Colors.black;
   double width = 4;
@@ -126,6 +131,61 @@ class _SketchPageState extends State<SketchPage> {
     if (e.pointer == activePointer) activePointer = null;
   }
 
+  Future<Uint8List> render(List<Stroke> st) async {
+    final ratio = MediaQuery.devicePixelRatioOf(context).clamp(1.0, 3.0);
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)..scale(ratio);
+    SketchPainter.paintStrokes(canvas, canvasSize, st);
+    final image = await recorder.endRecording().toImage(
+      (canvasSize.width * ratio).round(),
+      (canvasSize.height * ratio).round(),
+    );
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    return bytes!.buffer.asUint8List();
+  }
+
+  Future<String> recognize(File png) async {
+    if (!Platform.isAndroid) return '';
+    try {
+      final rec = TextRecognizer();
+      final res = await rec.processImage(InputImage.fromFilePath(png.path));
+      await rec.close();
+      return res.text;
+    } catch (_) {
+      return '';
+    }
+  }
+
+  /// Handwriting -> Word: every page is recognized (on Android) and embedded
+  /// into a .docx together with its image; the file path is returned.
+  Future<void> toWord() async {
+    if (canvasSize.isEmpty) return;
+    setState(() => saving = true);
+    try {
+      final dir = await widget.directory();
+      final outPages = <({String text, Uint8List? image})>[];
+      for (var i = 0; i < pages.length; i++) {
+        final bytes = await render(pages[i]);
+        final tmp = File(p.join(dir.path, 'sketch_page_${uuid.v4()}.png'));
+        await tmp.writeAsBytes(bytes, flush: true);
+        final text = await recognize(tmp);
+        await tmp.delete();
+        outPages.add((text: text, image: bytes));
+      }
+      final out = File(p.join(dir.path, 'sketch_${uuid.v4()}.docx'));
+      await out.writeAsBytes(buildDocx(outPages), flush: true);
+      if (mounted) Navigator.pop(context, out.path);
+    } catch (e) {
+      if (mounted) {
+        setState(() => saving = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Word не создан: $e')),
+        );
+      }
+    }
+  }
+
   Future<void> save() async {
     if (strokes.isEmpty || canvasSize.isEmpty) return;
     setState(() => saving = true);
@@ -155,7 +215,7 @@ class _SketchPageState extends State<SketchPage> {
   }
 
   Future<bool> discard() async {
-    if (strokes.isEmpty) return true;
+    if (pages.every((p) => p.isEmpty)) return true;
     final yes = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
@@ -178,7 +238,7 @@ class _SketchPageState extends State<SketchPage> {
 
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: strokes.isEmpty,
+    canPop: pages.every((p) => p.isEmpty),
     onPopInvokedWithResult: (didPop, _) async {
       if (didPop) return;
       final navigator = Navigator.of(context);
@@ -188,6 +248,30 @@ class _SketchPageState extends State<SketchPage> {
       appBar: AppBar(
         title: const Text('Рисунок'),
         actions: [
+          IconButton(
+            tooltip: 'Предыдущая страница',
+            onPressed: page == 0 ? null : () => setState(() { page--; redo.clear(); revision++; }),
+            icon: const Icon(Icons.chevron_left),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Center(child: Text('${page + 1}/${pages.length}', style: const TextStyle(fontSize: 12))),
+          ),
+          IconButton(
+            tooltip: 'Следующая страница',
+            onPressed: page >= pages.length - 1 ? null : () => setState(() { page++; redo.clear(); revision++; }),
+            icon: const Icon(Icons.chevron_right),
+          ),
+          IconButton(
+            tooltip: 'Новая страница',
+            onPressed: () => setState(() { pages.add(<Stroke>[]); page = pages.length - 1; redo.clear(); revision++; }),
+            icon: const Icon(Icons.note_add_outlined),
+          ),
+          IconButton(
+            tooltip: 'Расшифровать в Word',
+            onPressed: saving ? null : toWord,
+            icon: const Icon(Icons.description_outlined),
+          ),
           IconButton(
             tooltip: 'Отменить',
             onPressed: strokes.isEmpty

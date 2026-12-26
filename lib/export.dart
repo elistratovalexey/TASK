@@ -535,3 +535,64 @@ Future<void> sendBySmtp(SmtpSettings s, ExportMail mail) async {
     } catch (_) {}
   }
 }
+
+/// Minimal .docx: per-page heading, recognized text and the page image.
+Uint8List buildDocx(List<({String text, Uint8List? image})> pages) {
+  final body = StringBuffer();
+  final rels = StringBuffer();
+  final media = <String, Uint8List>{};
+  var rid = 1;
+  for (var i = 0; i < pages.length; i++) {
+    final pg = pages[i];
+    body.write('<w:p><w:r><w:t xml:space="preserve">Страница ${i + 1}</w:t></w:r></w:p>');
+    for (final line in pg.text.split('\n')) {
+      body.write('<w:p><w:r><w:t xml:space="preserve">${_xml(line)}</w:t></w:r></w:p>');
+    }
+    if (pg.text.trim().isEmpty) {
+      body.write('<w:p><w:r><w:t xml:space="preserve">[рукописный текст не распознан — страница ниже изображением]</w:t></w:r></w:p>');
+    }
+    final img = pg.image;
+    if (img != null) {
+      final id = 'rId${rid++}';
+      final name = 'media/image$i.png';
+      media[name] = img;
+      rels.write('<Relationship Id="$id" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="$name"/>');
+      body.write('<w:p><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">'
+          '<wp:extent cx="6000000" cy="8000000"/><wp:docPr id="$i" name="page$i"/>'
+          '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+          '<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+          '<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+          '<pic:nvPicPr><pic:cNvPr id="$i" name="page$i"/><pic:cNvPicPr/></pic:nvPicPr>'
+          '<pic:blipFill><a:blip r:embed="$id"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+          '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="6000000" cy="8000000"/></a:xfrm>'
+          '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic>'
+          '</a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>');
+    }
+  }
+  final document = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
+      'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">'
+      '<w:body>$body<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>'
+      '<w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/></w:sectPr></w:body></w:document>';
+  final files = <String, List<int>>{
+    '[Content_Types].xml': utf8.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+        '<Default Extension="xml" ContentType="application/xml"/>'
+        '<Default Extension="png" ContentType="image/png"/>'
+        '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+        '</Types>'),
+    '_rels/.rels': utf8.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+        '</Relationships>'),
+    'word/document.xml': utf8.encode(document),
+    'word/_rels/document.xml.rels': utf8.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">$rels</Relationships>'),
+  };
+  media.forEach((name, bytes) => files['word/$name'] = bytes);
+  final archive = Archive();
+  files.forEach((name, bytes) => archive.addFile(ArchiveFile(name, bytes.length, bytes)));
+  return ZipEncoder().encodeBytes(archive);
+}
