@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:project_reminders/ui_common.dart';
 
@@ -215,14 +216,14 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Рисование и сохранение PNG', (tester) async {
-      String? result;
+    testWidgets('Рисование и сохранение PDF', (tester) async {
+      Map<String, String>? result;
       await tester.pumpWidget(
         MaterialApp(
           home: Builder(
             builder: (ctx) => TextButton(
               onPressed: () async =>
-                  result = await Navigator.of(ctx).push<String>(
+                  result = await Navigator.of(ctx).push<Map<String, String>>(
                     MaterialPageRoute(
                       builder: (_) =>
                           SketchPage(directory: () async => directory),
@@ -251,16 +252,21 @@ void main() {
       await tester.pump();
       await tester.runAsync(() async {
         await tester.tap(find.text('Готово'));
-        for (var i = 0; i < 50 && result == null; i++) {
+        for (var i = 0; i < 100 && result == null; i++) {
           await Future<void>.delayed(const Duration(milliseconds: 50));
           await tester.pump();
         }
       });
       await tester.pumpAndSettle();
       expect(result, isNotNull);
-      final bytes = File(result!).readAsBytesSync();
-      expect(bytes.sublist(1, 4), [0x50, 0x4E, 0x47]); // PNG
-      File(result!).deleteSync();
+      final pdf = File(result!['pdf']!);
+      expect(pdf.existsSync(), isTrue);
+      expect(pdf.readAsBytesSync().sublist(0, 4), [0x25, 0x50, 0x44, 0x46]);
+      final src = File(result!['json']!);
+      expect(src.existsSync(), isTrue);
+      expect(jsonDecode(src.readAsStringSync()), isList);
+      pdf.deleteSync();
+      src.deleteSync();
     });
 
     testWidgets('Редактор задачи показывает историю и поле причины', (
