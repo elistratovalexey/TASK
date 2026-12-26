@@ -293,6 +293,11 @@ class _SketchPageState extends State<SketchPage> {
         title: const Text('Рисунок'),
         actions: [
           IconButton(
+            tooltip: 'Расшифровать в Word',
+            onPressed: saving ? null : toWord,
+            icon: const Icon(Icons.description_outlined),
+          ),
+          IconButton(
             tooltip: 'Отменить',
             onPressed: strokes.isEmpty
                 ? null
@@ -408,7 +413,9 @@ class _SketchPageState extends State<SketchPage> {
               },
             ),
           ),
-          Material(
+          SafeArea(
+            top: false,
+            child: Material(
             elevation: 1,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -444,6 +451,7 @@ class _SketchPageState extends State<SketchPage> {
                   ),
                 ],
               ),
+            ),
             ),
           ),
           if (saving) const LinearProgressIndicator(),
