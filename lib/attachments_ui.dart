@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
@@ -72,6 +73,40 @@ class AttachmentsSection extends StatelessWidget {
     return [for (final f in files) (path: f.path, name: f.name, kind: null)];
   }
 
+  Future<void> editSketch(BuildContext context, Json a) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      final f = await controller.fetchAttachment(a);
+      final raw = jsonDecode(await f.readAsString()) as List;
+      final pages = [
+        for (final pg in raw) [for (final s in pg as List) Stroke.fromJson(s as Json)],
+      ];
+      if (!context.mounted) return;
+      final res = await Navigator.of(context).push<Map<String, String>>(
+        MaterialPageRoute(
+          fullscreenDialog: true,
+          builder: (_) => SketchPage(initial: pages),
+        ),
+      );
+      if (res == null) return;
+      final base = (a['name'] as String).replaceAll('.sketch.json', '');
+      final oldPdf = attachments.where((x) => x['name'] == '$base.pdf').firstOrNull;
+      if (oldPdf != null) onRemove(oldPdf);
+      onRemove(a);
+      final st = stamp();
+      await onAdd(
+        () async => [
+          (path: res['pdf']!, name: '${base}_ред$st.pdf', kind: 'file'),
+          (path: res['json']!, name: '${base}_ред$st.sketch.json', kind: 'file'),
+        ],
+      );
+      await File(res['pdf']!).delete().catchError((_) => File(res['pdf']!));
+      await File(res['json']!).delete().catchError((_) => File(res['json']!));
+    } catch (e) {
+      messenger?.showSnackBar(SnackBar(content: Text('${a['name']}: $e')));
+    }
+  }
+
   Future<void> open(BuildContext context, Json a) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
     try {
@@ -97,6 +132,30 @@ class AttachmentsSection extends StatelessWidget {
         Wrap(
           spacing: 4,
           children: [
+            TextButton.icon(
+              onPressed: busy
+                  ? null
+                  : () async {
+                      final res = await Navigator.of(context).push<Map<String, String>>(
+                        MaterialPageRoute(
+                          fullscreenDialog: true,
+                          builder: (_) => const SketchPage(),
+                        ),
+                      );
+                      if (res == null) return;
+                      final st = stamp();
+                      await onAdd(
+                        () async => [
+                          (path: res['pdf']!, name: 'Рисунок_$st.pdf', kind: 'file'),
+                          (path: res['json']!, name: 'Рисунок_$st.sketch.json', kind: 'file'),
+                        ],
+                      );
+                      await File(res['pdf']!).delete().catchError((_) => File(res['pdf']!));
+                      await File(res['json']!).delete().catchError((_) => File(res['json']!));
+                    },
+              icon: const Icon(Icons.draw_outlined),
+              label: const Text('Рисунок'),
+            ),
             TextButton.icon(
               onPressed: busy
                   ? null
@@ -140,31 +199,6 @@ class AttachmentsSection extends StatelessWidget {
                 label: const Text('Галерея'),
               ),
             ],
-            TextButton.icon(
-              onPressed: busy
-                  ? null
-                  : () async {
-                      final path = await Navigator.of(context).push<String>(
-                        MaterialPageRoute(
-                          fullscreenDialog: true,
-                          builder: (_) => const SketchPage(),
-                        ),
-                      );
-                      if (path == null) return;
-                      await onAdd(
-                        () async => [
-                          (
-                            path: path,
-                            name: 'Рисунок_${stamp()}.png',
-                            kind: 'image',
-                          ),
-                        ],
-                      );
-                      await File(path).delete().catchError((_) => File(path));
-                    },
-              icon: const Icon(Icons.draw_outlined),
-              label: const Text('Рисунок'),
-            ),
             TextButton.icon(
               onPressed: busy ? null : () => onAdd(pickFiles),
               icon: const Icon(Icons.attach_file),
@@ -211,11 +245,19 @@ class AttachmentsSection extends StatelessWidget {
                       : ' • в облаке, нажмите для загрузки'}',
                 ),
                 onTap: loading ? null : () => open(context, a),
-                trailing: IconButton(
-                  tooltip: 'Убрать из задачи',
-                  icon: const Icon(Icons.close),
-                  onPressed: busy ? null : () => onRemove(a),
-                ),
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if ((a['name'] as String).endsWith('.sketch.json'))
+                    IconButton(
+                      tooltip: 'Редактировать рисунок',
+                      icon: const Icon(Icons.draw_outlined),
+                      onPressed: busy ? null : () => editSketch(context, a),
+                    ),
+                  IconButton(
+                    tooltip: 'Убрать из задачи',
+                    icon: const Icon(Icons.close),
+                    onPressed: busy ? null : () => onRemove(a),
+                  ),
+                ]),
               );
             },
           ),
