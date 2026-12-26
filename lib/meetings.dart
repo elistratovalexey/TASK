@@ -8,7 +8,7 @@ import 'row_ui.dart';
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
-String __dateLabel(String? iso) {
+String _dateLabel(String? iso) {
   if (iso == null || iso.isEmpty) return '—';
   final d = DateTime.tryParse(iso);
   if (d == null) return iso;
